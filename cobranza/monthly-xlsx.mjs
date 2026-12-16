@@ -82,11 +82,12 @@ export async function monthlyBook(file){
   const strings=await xml('xl/sharedStrings.xml'),shared=strings?elements(strings,'si').map(text):[];
   async function read(sheet,allowEmpty=false){
     const doc=await xml('xl/'+sheet.target),result=[];
+    let notes=false;
     let header=false;
     for(const row of elements(doc,'row')){
       const values={},formulas=[];
       for(const c of elements(row,'c')){
-        const col=c.getAttribute('r')?.match(/^([A-H])\d+$/)?.[1];
+        const col=c.getAttribute('r')?.match(/^([A-I])\d+$/)?.[1];
         if(!col)continue;
         const v=elements(c,'v')[0]?.textContent??'',type=c.getAttribute('t');
         if(elements(c,'f').length||type==='e')formulas.push(col);
@@ -100,11 +101,12 @@ export async function monthlyBook(file){
       if(!header){
         if(!/^NOMB/.test(cleanName(A))||!cleanName(B).includes('AUTO')||!cleanName(C).includes('MONTO')||!['TOTAL','TOLTA'].includes(cleanName(D))||cleanName(G)!=='ESTADO'||!cleanName(H).includes('WHATSAPP'))
           throw Error('Columnas incompatibles en '+sheet.label+'. Revisa A, B, C, D, G y H.');
+        notes=/\bNOTAS?\b/.test(cleanName(values.I));
         header=true;continue;
       }
       if(/^TOTAL(ES)?$/.test(cleanName(A)))continue;
       if(formulas.some(col=>'ABCDGH'.includes(col)))throw Error('Revisa la fórmula o error en '+sheet.label+', fila '+line+'.');
-      result.push({line,name:A,cars:B||'',amount:clp(C),total:clp(D),status:G||'',phone:H||''});
+      result.push({line,note:notes&&!formulas.includes('I')?values.I||'':'',name:A,cars:B||'',amount:clp(C),total:clp(D),status:G||'',phone:H||''});
     }
     if(!allowEmpty||result.length)checkRowCount(result.length,sheet.label);
     return result;

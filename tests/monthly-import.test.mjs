@@ -57,3 +57,38 @@ test('empty templates explain how to add customers, oversized sheets have a sepa
  assert.doesNotThrow(()=>checkRowCount(3000,label));
  assert.throws(()=>checkRowCount(3001,label),/3001 registros.*3.000/);
 });
+
+test('inactive records retain source context, departure and return without creating balances',async()=>{
+ const db=new PGlite();
+ try{
+  await migrate(db);
+  const rows=['ELIMINAR','DESACTIVADO','ELIMINADO','ELIMINADA'].map((status,i)=>({
+   ...row,line:i+2,name:'Histórico '+i,phone:i===1?'inválido':'5691111222'+i,status,total:null,note:'Nota histórica '+i
+  }));
+  const {reviewed}=reviewMonthly(rows,[],[]);
+  assert.ok(reviewed.every(r=>r.eligible&&r.inactive));
+  assert.ok(reviewed[1].contact);
+  const act=(action,data)=>collectionMutation(db,{action,data},'demo',{testImportsEnabled:true});
+  const batch={rows,period:'2026-11',approved:true};
+  await act('monthlyContacts',batch);
+  const {rows:clients}=await db.query('SELECT * FROM clients ORDER BY name');
+  assert.ok(clients.every(c=>!c.active));
+  assert.deepEqual(clients.map(c=>c.lifecycle),['pending_retirement','suspended','retired','retired']);
+  assert.equal(clients[1].phone,'');
+  assert.equal(clients[0].notes,'Nota histórica 0');
+  await assert.rejects(act('monthlyContacts',batch),/Coincidencia/);
+  const clientId=clients[0].id;
+  const change={clientId,version:0,date:'',category:'Precio',reason:'Tarifa mensual',improvement:'Revisar planes'};
+  await act('departureDetail',change);
+  await assert.rejects(act('departureDetail',change),/cambió/);
+  assert.equal((await db.query('SELECT lifecycle FROM clients WHERE id=$1',[clientId])).rows[0].lifecycle,'retired');
+  await act('reactivate',{clientId,version:1,date:'2026-01-01',reason:'Regresa al servicio'});
+  const history=(await db.query('SELECT type,payload FROM customer_events WHERE client_id=$1 ORDER BY created_at',[clientId])).rows;
+  assert.deepEqual(history.map(e=>e.type),['imported','departure_detail','reactivated']);
+  assert.equal(history[0].payload.sourceNote,'Nota histórica 0');
+  assert.equal(history[1].payload.departureDate,null);
+  assert.equal(history[1].payload.improvement,'Revisar planes');
+  assert.equal((await db.query("SELECT count(*)::int n FROM clients WHERE active=1")).rows[0].n,1);
+  for(const table of ['invoices','payments','whatsapp_test_reminders'])assert.equal((await db.query('SELECT * FROM '+table)).rows.length,0);
+ }finally{await db.close();}
+});

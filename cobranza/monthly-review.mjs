@@ -3,6 +3,19 @@ import {phoneInfo} from './calculations.mjs';
 export function cleanName(value){
   return String(value??'').normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toUpperCase();
 }
+export function inactiveKind(status){
+  switch(cleanName(status)){
+    case 'ELIMINAR':return 'pending_retirement';
+    case 'DESACTIVADO':return 'suspended';
+    case 'ELIMINADO':case 'ELIMINADA':return 'retired';
+    default:return null;
+  }
+}
+export function inactiveLabel(kind){
+  return kind==='suspended'?'Suspendido':kind==='pending_retirement'?'Baja pendiente':'Retirado';
+}
+export const departureReasons=['Precio','Atención al cliente','Falla técnica','Venta del vehículo','Cambio de proveedor','Falta de pago','Fin del servicio','Otro'];
+
 export function clientIndex(clients){
   const names=new Set(),phones=new Set();
   for(const c of clients){
@@ -32,7 +45,7 @@ export function reviewMonthly(current,previous,clients){
   const names=index(rows,'key'),numbers=index(rows,'number'),byName=index(old,'key'),byPhone=index(old,'number');
   const db=clientIndex(clients);
   const reviewed=rows.map(r=>{
-    const issues=[];
+    const issues=[],inactive=inactiveKind(r.state);
     const matches=byName.get(r.key)??[],phones=byPhone.get(r.number)??[];
     const prior=matches[0]??phones[0];
     const existing=db.names.has(r.key)||db.phones.has(r.number);
@@ -43,9 +56,13 @@ export function reviewMonthly(current,previous,clients){
     if(duplicate)issues.push('Nombre o teléfono repetido en la hoja');
     if(identity)issues.push('Mismo teléfono con otro nombre en el período anterior');
     if(matches.length>1||phones.length>1||phones.some(p=>p!==prior))issues.push('Cruce ambiguo con el mes anterior');
-    if(!r.number)issues.push('Teléfono ausente o inválido');
+    if(!inactive&&!r.number)issues.push('Teléfono ausente o inválido');
     if(r.name.length<2||r.name.length>200||!r.key||r.cars.length>80)issues.push('Revisar datos de la ficha');
-    if(prior&&prior.number!==r.number)issues.push('Cambio de teléfono');
+    if(prior&&prior.number!==r.number&&(!inactive||r.number))issues.push('Cambio de teléfono');
+    if(inactive){
+      if((r.note||'').length>5000||r.phone.length>100)issues.push('Revisar la longitud de la nota o teléfono');
+      return {...r,inactive,issues,existing,identity,contact,duplicate,reconcile:false,prior,eligible:!issues.length};
+    }
     if(prior&&prior.amount!==r.amount)issues.push('Cambio en el monto mensual');
     const reconcile=r.state==='PAGO'&&(r.amount==null||r.amount!==r.total);
     if(reconcile)issues.push('Conciliar monto y total');
@@ -53,10 +70,9 @@ export function reviewMonthly(current,previous,clients){
     if(r.state!=='PAGO')issues.push(({
       ABONO:'Distribuir el abono por período','ULTIMO AVISO':'Comprobar saldo y pagos posteriores',
       'MES POR ADELANTADO':'Confirmar período cubierto','ANO COMPLETO':'Confirmar vigencia anual',
-      ELIMINADO:'Verificar baja',ELIMINADA:'Verificar baja',ELIMINAR:'Verificar baja',
-      DESACTIVADO:'Confirmar suspensión',EXONERADO:'Confirmar exoneración'
+      EXONERADO:'Confirmar exoneración'
     })[r.state]||'Revisar el estado');
-    return {...r,issues,existing,identity,contact,duplicate,reconcile,prior,eligible:!issues.length};
+    return {...r,inactive,issues,existing,identity,contact,duplicate,reconcile,prior,eligible:!issues.length};
   });
   const absent=old.filter(r=>!names.has(r.key)&&!numbers.has(r.number));
   return {reviewed,absent};

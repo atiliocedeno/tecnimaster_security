@@ -1,4 +1,4 @@
-import {clientIndex,cleanName} from '../cobranza/monthly-review.mjs';
+import {clientIndex,cleanName,inactiveKind,departureReasons} from '../cobranza/monthly-review.mjs';
 import {CLIENT_STATUSES} from '../cobranza/client-status.mjs';
 import {advancePlan} from '../cobranza/advance.mjs';
 import {z} from 'zod';
@@ -30,7 +30,7 @@ export async function collectionsData(db,{scope="full",clientId=""}={}){
   detail?db.query('SELECT * FROM invoices WHERE "clientId"=$1 ORDER BY period DESC',[clientId]):db.query('SELECT * FROM invoices ORDER BY period DESC'),
   overview||scope==='payments'?empty:detail?db.query('SELECT * FROM vehicles WHERE client_id=$1 ORDER BY label',[clientId]):db.query('SELECT * FROM vehicles ORDER BY label'),
   overview?empty:detail?db.query('SELECT p.*,a.report_id AS reported_payment_id FROM payments p LEFT JOIN reported_payment_allocations a ON a.payment_id=p.id JOIN invoices i ON i.id=p.invoice_id WHERE i."clientId"=$1 ORDER BY p.paid_on DESC,p.created_at DESC',[clientId]):db.query('SELECT p.*,a.report_id AS reported_payment_id FROM payments p LEFT JOIN reported_payment_allocations a ON a.payment_id=p.id ORDER BY p.paid_on DESC,p.created_at DESC'),
-  detail?db.query('SELECT * FROM customer_events WHERE client_id=$1 ORDER BY created_at DESC',[clientId]):overview||scope==='payments'?db.query("SELECT id,client_id,type,event_date,reason,actor,created_at,CASE WHEN type='advance_payment' THEN jsonb_build_object('allocations',payload->'allocations') ELSE '{}'::jsonb END AS payload FROM customer_events WHERE type IN ('advance_payment','retired') ORDER BY created_at DESC"):db.query('SELECT * FROM customer_events ORDER BY created_at DESC'),db.query('SELECT * FROM collection_settings WHERE id=$1',['default']),db.query('SELECT id FROM imports')]);
+  detail?db.query('SELECT * FROM customer_events WHERE client_id=$1 ORDER BY created_at DESC',[clientId]):overview||scope==='payments'?db.query("SELECT id,client_id,type,event_date,reason,actor,created_at,CASE WHEN type='departure_detail' THEN jsonb_build_object('category',payload->'category','departureDate',payload->'departureDate') WHEN type='advance_payment' THEN jsonb_build_object('allocations',payload->'allocations') ELSE '{}'::jsonb END AS payload FROM customer_events WHERE type IN ('advance_payment','retired','departure_detail') ORDER BY created_at DESC"):db.query('SELECT * FROM customer_events ORDER BY created_at DESC'),db.query('SELECT * FROM collection_settings WHERE id=$1',['default']),db.query('SELECT id FROM imports')]);
  const contactWarnings=[];
  const phones=new Map(clients.rows.map(c=>[c.id,phoneInfo(c.whatsapp||c.phone)]));
  for(const c of clients.rows){const p=phones.get(c.id);if(p.issue)contactWarnings.push({clientId:c.id,message:p.issue});
@@ -48,8 +48,8 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={
     approved:z.literal(true),period:month,
     rows:z.array(z.object({
      line:z.number().int().min(2).max(1048576),name:z.string().trim().min(2).max(200),
-     phone:z.string().max(100),cars:z.string().max(80),status:z.literal('PAGO'),
-     amount:clp,total:clp
+     phone:z.string().max(100),cars:z.string().max(80),status:z.enum(['PAGO','ELIMINAR','ELIMINADO','ELIMINADA','DESACTIVADO']),
+     note:z.string().max(5000).optional(),amount:clp.nullable(),total:clp.nullable()
     }).strict()).min(1).max(3000)
    }).strict().parse(b.data);
    await tx.query('LOCK TABLE imports IN EXCLUSIVE MODE');
@@ -59,15 +59,19 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={
    const batch=randomUUID();
    for(const r of rows){
     const phone=phoneInfo(r.phone).normalized,name=cleanName(r.name),ref='xlsx-'+period+'-'+r.line;
-    ensure(phone&&name&&r.amount>0&&r.amount===r.total,'Fila '+r.line+' pendiente de revisión.');
-    ensure(!names.has(name)&&!phones.has(phone)&&!refs.has(ref),
+    const inactive=inactiveKind(r.status);
+    ensure(name&&(inactive||(phone&&r.amount>0&&r.amount===r.total)),'Fila '+r.line+' pendiente de revisión.');
+    ensure(!names.has(name)&&(!phone||!phones.has(phone))&&!refs.has(ref),
       'Coincidencia en fila '+r.line+'. No se guardó el lote. Actualiza la cartera y vuelve a revisar.',409);
-    names.add(name);phones.add(phone);refs.add(ref);
+    names.add(name);if(phone)phones.add(phone);refs.add(ref);
     const client=randomUUID();
-    await tx.query(`INSERT INTO clients(id,name,phone,cars,notes,active,billing_mode,legacy_ref,contact_review,lifecycle)
-      VALUES($1,$2,$3,$4,'',1,'legacy',$5,true,'active')`,[client,r.name,phone,r.cars,ref]);
-    await event(tx,client,'imported','Alta desde Excel, sin movimientos ni autorización de envíos',
-      {batch,period,sourceRow:r.line,sourceStatus:r.status,contactsOnly:true},actor);
+    const status=inactive==='retired'?'ELIMINADO':inactive==='suspended'?'DESACTIVADO':'SIN ESTADO';
+    const note=inactive?r.note||'':'';
+    await tx.query(`INSERT INTO clients(id,name,phone,cars,notes,active,billing_mode,legacy_ref,contact_review,lifecycle,admin_status)
+      VALUES($1,$2,$3,$4,$5,$6,'legacy',$7,true,$8,$9)`,[client,r.name,phone||'',r.cars,note,inactive?0:1,ref,inactive||'active',status]);
+    await event(tx,client,'imported',inactive?'Ficha inactiva desde Excel · '+r.status:'Alta desde Excel, sin movimientos ni autorización de envíos',
+      {batch,period,sourceRow:r.line,sourceStatus:r.status,contactsOnly:true,
+       ...(inactive?{sourceNote:note,sourcePhone:r.phone,sourceCars:r.cars,sourceAmount:r.amount,sourceTotal:r.total,lifecycle:inactive}:{})},actor);
    }
    await tx.query('INSERT INTO imports(id) VALUES($1)',['xlsx-'+batch]);
    return;
@@ -99,6 +103,18 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={
     await tx.query('UPDATE vehicles SET label=$2,plate=$3,price=$4,tax_mode=$5,status=$6,version=version+1 WHERE id=$1',[v.id,v.label,v.plate,v.price,v.tax_mode,v.status]);
    }else await tx.query('INSERT INTO vehicles(id,client_id,label,plate,price,tax_mode,status) VALUES($1,$2,$3,$4,$5,$6,$7)',[v.id,v.client_id,v.label,v.plate,v.price,v.tax_mode,v.status]);
    await event(tx,c.id,'vehicle_updated',v.reason,{before:old||null,after:v},actor,v.event_date);return;
+  }
+  if(b.action==='departureDetail'){
+   const d=z.object({clientId:id,version,date:z.union([pastDate,z.literal('')]).optional(),
+    category:z.string().refine(v=>departureReasons.includes(v),'Selecciona un motivo'),
+    reason,improvement:z.string().trim().max(2000).default('')}).parse(b.data);
+   const c=await lockedClient(tx,d.clientId);
+   ensure(c.version===d.version&&!c.active,'La ficha cambió o está activa. Actualiza antes de guardar.',409);
+   const confirmed=c.lifecycle==='pending_retirement';
+   await event(tx,c.id,'departure_detail',d.reason,{category:d.category,departureDate:d.date||null,
+     improvement:d.improvement,previousLifecycle:c.lifecycle,confirmed},actor);
+   await tx.query('UPDATE clients SET lifecycle=$2,version=version+1 WHERE id=$1',[c.id,confirmed?'retired':c.lifecycle]);
+   return;
   }
   if(b.action==='retire'||b.action==='reactivate'){
    const d=z.object({clientId:id,date:pastDate,reason,notes:z.string().max(3000).default(''),version}).parse(b.data);

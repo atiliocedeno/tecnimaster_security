@@ -40,6 +40,7 @@ export async function sendReminder(db, config, id, transport=fetch, message, tem
   if (!/^[1-9]\d{7,14}$/.test(to ?? '') || !config.WHATSAPP_TEST_ACCESS_TOKEN)
     throw new DomainError('Falta configurar el destinatario autorizado o el token de prueba.',503);
   const bill = (await db.query('SELECT i.*,c.whatsapp,c.phone,c.name,c.active,c.delivery_method FROM invoices i JOIN clients c ON c.id=i."clientId" WHERE i.id=$1',[id])).rows[0];
+  if(bill&&!bill.active)throw new DomainError('No se permiten mensajes a clientes inactivos.',403);
   const matchesRecipient = bill && phoneInfo(bill.whatsapp || bill.phone || '').normalized === '+' + to;
   const demo = bill && /^demo-full-v1-\d{3}$/.test(bill.clientId);
   if ((!matchesRecipient && (!demo || message !== undefined)) || bill.review || bill.voided || bill.amount<=bill.paid)
