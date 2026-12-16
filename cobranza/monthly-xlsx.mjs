@@ -106,7 +106,7 @@ export async function monthlyBook(file){
       }
       if(/^TOTAL(ES)?$/.test(cleanName(A)))continue;
       if(formulas.some(col=>'ABCDGH'.includes(col)))throw Error('Revisa la fórmula o error en '+sheet.label+', fila '+line+'.');
-      result.push({line,note:notes&&!formulas.includes('I')?values.I||'':'',name:A,cars:B||'',amount:clp(C),total:clp(D),status:G||'',phone:H||''});
+      result.push({line,originalAmount:C||'',originalTotal:D||'',vat:values.E||'',renewal:values.F||'',note:notes&&!formulas.includes('I')?values.I||'':'',name:A,cars:B||'',amount:clp(C),total:clp(D),status:G||'',phone:H||''});
     }
     if(!allowEmpty||result.length)checkRowCount(result.length,sheet.label);
     return result;

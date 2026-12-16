@@ -92,3 +92,48 @@ test('inactive records retain source context, departure and return without creat
   for(const table of ['invoices','payments','whatsapp_test_reminders'])assert.equal((await db.query('SELECT * FROM '+table)).rows.length,0);
  }finally{await db.close();}
 });
+
+test('full import retains flagged records, retries safely and links without changing existing contacts',async()=>{
+ const db=new PGlite();
+ try{
+  await migrate(db);
+  const act=(action,data)=>collectionMutation(db,{action,data},'demo',{testImportsEnabled:true});
+  const rows=[
+    {...row,note:'Cliente de prueba',vat:'2000',renewal:'',originalTotal:'12000',originalAmount:'12000'},
+    {...other,phone:'sin teléfono',status:'ABONO',total:1000,note:'Revisar pago'},
+    {...row,line:4,name:'Familiar',phone:'+56900005555'},
+    {...row,line:5,name:'Otra persona',phone:'+56900005555'},
+    {...row,line:6,name:'Tercero',phone:'+56900006666',status:'ELIMINADO',total:null},
+    {...row,line:7,name:'Nombre anterior',phone:'+56900007777',issues:['Revisar identidad']}
+  ];
+  const data={approved:true,period:'2026-11',rows};
+  const count=async table=>(await db.query('SELECT count(*)::int n FROM '+table)).rows[0].n;
+  await assert.rejects(act('monthlyArchive',{...data,approved:false}));
+  await act('monthlyArchive',data);
+  await act('monthlyArchive',data);
+  assert.equal(await count('monthly_records'),6);
+  assert.equal(await count('clients'),2);
+  assert.equal(await count('imports'),1);
+  const {rows:pending}=await db.query('SELECT * FROM monthly_records WHERE client_id IS NULL ORDER BY source_row');
+  assert.equal(pending.length,4);
+  assert.equal(pending[0].original.note,'Revisar pago');
+  assert.equal(pending[0].original.total,1000);
+  assert.equal(pending[1].original.phone,pending[2].original.phone);
+  await assert.rejects(act('monthlyArchive',{...data,rows:[{...other,line:8},{...row,total:123}]}),/diferentes/);
+  assert.equal(await count('monthly_records'),6);
+  const client=(await db.query('SELECT * FROM clients WHERE active=1')).rows[0];
+  const link={record:pending[1].id,approved:true,reason:'Identidad verificada',decision:{mode:'link',clientId:client.id}};
+  await act('monthlyResolve',link);
+  await assert.rejects(act('monthlyResolve',link),/resuelto/);
+  assert.deepEqual((await db.query('SELECT * FROM clients WHERE active=1')).rows[0],client);
+  const create={...link,record:pending[0].id,decision:{mode:'create',name:other.name,phone:row.phone,cars:'1'}};
+  await assert.rejects(act('monthlyResolve',create),/coincidente/);
+  create.decision.phone=other.phone;
+  await act('monthlyResolve',create);
+  await act('monthlyArchive',data);
+  assert.equal(await count('clients'),3);
+  assert.equal((await db.query('SELECT original FROM monthly_records WHERE id=$1',[pending[0].id])).rows[0].original.phone,'sin teléfono');
+  assert.equal((await db.query('SELECT id FROM monthly_records WHERE client_id IS NULL')).rows.length,2);
+  for(const table of ['payments','invoices','whatsapp_test_reminders'])assert.equal(await count(table),0);
+ }finally{await db.close();}
+});

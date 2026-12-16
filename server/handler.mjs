@@ -28,6 +28,10 @@ export function createHandler(db,config=process.env){
    }
    if(!authenticated)return reply({error:'Inicia sesión para acceder a Cobranza.'},401);
    if(req.method==='GET'){
+    if(action==='monthlyPending'&&config.COBRANZA_TEST_IMPORTS==='true'){
+      const result=await db.query('SELECT id,period,original,issues FROM monthly_records WHERE client_id IS NULL ORDER BY period DESC,source_row');
+      return reply(result.rows);
+    }
     if(action==='waPending' && sandboxEnabled(config)){
       const {rows}=await db.query(`SELECT DISTINCT ON (phone) phone,count(*) OVER(PARTITION BY phone)::int AS pending,
         array_agg(wamid) FILTER (WHERE NOT notification_seen) OVER(PARTITION BY phone) AS unseen,

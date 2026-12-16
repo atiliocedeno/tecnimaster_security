@@ -1,3 +1,4 @@
+import {MonthlyPending} from './MonthlyPending';
 import React,{useMemo,useState} from 'react';
 import type {Client} from './logic';
 import {monthlyBook} from './monthly-xlsx.mjs';
@@ -29,12 +30,13 @@ export function MonthlyImport({clients,busy,save}:Props){
   ['duplicate','Duplicados en el archivo',r=>r.duplicate],['identity','Cruces de identidad',r=>r.identity||r.duplicate],['contact','Contactos por revisar',r=>r.contact],
   ['payment','Pagos por conciliar',r=>r.reconcile],['notice','Último aviso',r=>r.state==='ULTIMO AVISO'],
   ['other','Abonos y coberturas',r=>['ABONO','MES POR ADELANTADO','ANO COMPLETO'].includes(r.state)],
-  ['blocked','Bloqueadas',r=>!r.eligible],['chosen','Seleccionadas',r=>selectedIds.has(r.line)]
+  ['blocked','Pendientes de revisión',r=>!r.eligible],['chosen','Seleccionadas',r=>selectedIds.has(r.line)]
  ];
- const chosen=reviewed.filter(r=>selectedIds.has(r.line)&&r.eligible);
- const inactiveCount=chosen.filter(r=>r.inactive).length;
- const breakdown=(chosen.length-inactiveCount)+' activas y '+inactiveCount+' inactivas';
- const countLabel=chosen.length===1?'1 ficha':chosen.length+' fichas';
+ const chosen=reviewed.filter(r=>selectedIds.has(r.line));
+ const inactiveCount=chosen.filter(r=>r.inactive&&r.eligible).length;
+ const pendingCount=chosen.filter(r=>!r.eligible).length;
+ const breakdown=(chosen.length-inactiveCount-pendingCount)+' activas · '+inactiveCount+' inactivas · '+pendingCount+' a revisión';
+ const countLabel=chosen.length===1?'1 registro':chosen.length+' registros';
  const match=groups.find(g=>g[0]===filter)![2];
  const visible=confirming?chosen:reviewed.filter(r=>match(r)&&(!query.trim()||r.key.includes(cleanName(query))||String(r.line)===query.trim()));
  const locked=busy||reading;
@@ -42,7 +44,7 @@ export function MonthlyImport({clients,busy,save}:Props){
   setSource(null);select([]);confirm(false);accept(false);fail('');notify('');filterBy('all');search('');
  }
  const valid=reviewed.filter(r=>r.eligible);
- const selectable=visible.filter(r=>r.eligible&&!selectedIds.has(r.line));
+ const selectable=visible.filter(r=>!selectedIds.has(r.line));
  function discard(){
   reset();setBook(null);setFilename('');setPeriod('');
  }
@@ -70,10 +72,11 @@ export function MonthlyImport({clients,busy,save}:Props){
  }
  async function commit(){
   if(!confirming||!ack||locked||!chosen.length||chosen.length!==selected.length)return;
-  const rows=chosen.map(r=>({line:r.line,name:r.name,cars:r.cars,phone:r.inactive?r.phone:r.number,status:r.state,...(r.inactive?{note:r.note}:{}),amount:r.amount,total:r.total}));
-  const ok=await save({action:'monthlyContacts',data:{period,rows,approved:true}});
+  const rows=chosen.map(({line,name,cars,phone,status,note,amount,total,originalAmount,originalTotal,vat,renewal,issues})=>
+    ({line,name,cars,phone,status,note,amount,total,originalAmount,originalTotal,vat,renewal,issues}));
+  const ok=await save({action:'monthlyArchive',data:{period,rows,approved:true}});
   accept(false);
-  if(ok){discard();notify(filename+' · '+period+' · '+(rows.length===1?'Se creó 1 ficha':'Se crearon '+rows.length+' fichas')+' · '+breakdown+' · Sin cargos, pagos ni mensajes.');}
+  if(ok){discard();notify(filename+' · '+period+' · '+countLabel+' procesados. Se conservan las filas ya guardadas. Sin cargos, pagos ni mensajes.');}
   else fail('No se confirmó el lote. Revisa el aviso de Cobranza y actualiza antes de repetir.');
  }
  return <section className="tm-import" aria-label="Importar mensualidades desde Excel">
@@ -92,7 +95,7 @@ export function MonthlyImport({clients,busy,save}:Props){
    {filename&&<button type="button" disabled={locked||confirming} onClick={discard}>Quitar archivo</button>}
    {!source&&<button type="button" className="primary" disabled={!book||locked} onClick={()=>void validate()}>Validar archivo</button>}
   </div>
-  <p>La validación se realiza en tu navegador. Solo se crean las fichas que confirmes, sin cargos, pagos ni mensajes.</p>
+  <p>La validación se realiza en tu navegador. Al confirmar, se conservan las filas seleccionadas. Los casos dudosos quedan en Pendientes de revisión sin crear fichas duplicadas, cargos, pagos ni mensajes.</p>
   {reading&&<p role="status">Leyendo Excel…</p>}
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {source&&<>
@@ -101,7 +104,7 @@ export function MonthlyImport({clients,busy,save}:Props){
     <div className="mi-summary" role="status">
      <span><b>{valid.filter(r=>!r.inactive).length}</b> Para cartera activa</span>
      <span><b>{valid.filter(r=>r.inactive).length}</b> Para historial inactivo</span>
-     <span><b>{reviewed.length-valid.length}</b> Bloqueadas</span>
+     <span><b>{reviewed.length-valid.length}</b> A revisión</span>
      <span><b>{reviewed.filter(r=>r.duplicate).length}</b> Con duplicados en la hoja</span>
      <span><b>{reviewed.filter(r=>r.existing).length}</b> Ya en Cobranza</span>
     </div>
@@ -112,9 +115,10 @@ export function MonthlyImport({clients,busy,save}:Props){
     </div>
     <div className="mi-tools">
      <button type="button" disabled={locked||!selectable.length} onClick={()=>select([...selected,...selectable.map(r=>r.line)])}>
-      {filter==='all'&&!query.trim()?'Seleccionar todas las válidas':'Seleccionar válidas visibles'} ({selectable.length})
+      {filter==='all'&&!query.trim()?'Seleccionar todo':'Seleccionar visibles'} ({selectable.length})
      </button>
-     <strong>{chosen.length} seleccionadas · {breakdown}</strong>
+     <button type="button" disabled={locked||!selectable.some(r=>r.eligible)} onClick={()=>select([...selected,...selectable.filter(r=>r.eligible).map(r=>r.line)])}>Añadir válidas visibles</button>
+    <strong>{chosen.length} seleccionadas · {breakdown}</strong>
     </div>
     {valid.some(fresh)&&<p>La selección incluye las posibles altas válidas del filtro. Comprueba sus identidades antes de confirmar.</p>}
     <p>Los filtros pueden coincidir. PAGO requiere monto y total iguales y teléfono válido. Las bajas y suspensiones se conservan inactivas en Clientes retirados, con la nota de la columna I si está rotulada Nota. El estado ELIMINAR queda pendiente de confirmación. Los teléfonos inválidos quedan solo en el historial.</p>
@@ -125,10 +129,10 @@ export function MonthlyImport({clients,busy,save}:Props){
    <div className="mi-scroll" key={String(confirming)+filter+query}>
     <table><thead><tr>{!confirming&&<th>Incluir</th>}<th>Fila</th><th>Cliente</th><th>Estado</th><th>Monto C</th><th>Total D</th><th>Revisión</th></tr></thead>
      <tbody>{visible.map(r=><tr key={r.line}>
-      {!confirming&&<td><input type="checkbox" aria-label={'Seleccionar fila '+r.line} disabled={!r.eligible||locked} checked={selectedIds.has(r.line)&&r.eligible} onChange={e=>select(e.target.checked?[...selected,r.line]:selected.filter(n=>n!==r.line))}/></td>}
+      {!confirming&&<td><input type="checkbox" aria-label={'Seleccionar fila '+r.line} disabled={locked} checked={selectedIds.has(r.line)} onChange={e=>select(e.target.checked?[...selected,r.line]:selected.filter(n=>n!==r.line))}/></td>}
       <td>{r.line}</td><td>{r.name}<small>{mask(r.number)} · Autos {r.cars||'—'}</small></td>
       <td>{r.status||'Sin estado'}</td><td>{clp(r.amount)}</td><td>{clp(r.total)}</td>
-      <td>{r.inactive&&<><strong>{inactiveLabel(r.inactive)}</strong>
+      <td>{!r.eligible&&<strong>Pendiente de revisión · </strong>}{r.inactive&&<><strong>{inactiveLabel(r.inactive)}</strong>
        {!r.number&&<small>Contacto sin validar</small>}
        {r.note?<details><summary>Nota original</summary><p>{r.note}</p></details>:<small>Sin nota de salida</small>}</>}
        {r.issues.join(' · ')||r.inactive&&'Solo historial'||(fresh(r)?'Posible alta. Verifica la identidad.':'Sin observaciones')}
@@ -137,12 +141,13 @@ export function MonthlyImport({clients,busy,save}:Props){
     </table>{!visible.length&&<p>No hay filas para esta selección.</p>}
    </div>
    <div className="mi-tools">
-    {confirming?<><label><input type="checkbox" checked={ack} disabled={locked} onChange={e=>accept(e.target.checked)}/> Verifiqué las identidades y apruebo crear {countLabel} sin saldos ({breakdown}).</label>
+    {confirming?<><label><input type="checkbox" checked={ack} disabled={locked} onChange={e=>accept(e.target.checked)}/> Apruebo guardar {countLabel} sin movimientos financieros ({breakdown}).</label>
       <button type="button" disabled={locked} onClick={()=>{confirm(false);accept(false);fail('');}}>Volver</button>
       <button type="button" className="primary" disabled={!ack||locked||!chosen.length||chosen.length!==selected.length} onClick={()=>void commit()}>Confirmar importación · {countLabel}</button></>:
      <><strong>{chosen.length} seleccionadas</strong><button type="button" disabled={locked||!selected.length} onClick={()=>select([])}>Quitar selección</button>
       <button type="button" className="primary" disabled={locked||!chosen.length} onClick={()=>{select(chosen.map(r=>r.line));confirm(true);accept(false);}}>Revisar selección</button></>}
    </div>
   </>}
+  {!confirming&&<MonthlyPending clients={clients} busy={locked} save={save}/>}
  </section>;
 }

@@ -50,3 +50,18 @@ BEGIN
      ADD PRIMARY KEY (invoice_id,send_key);
  END IF;
 END $$;
+
+-- Original monthly records remain available even after a contact is corrected or linked.
+CREATE TABLE IF NOT EXISTS monthly_records (
+ id TEXT PRIMARY KEY,
+ period TEXT NOT NULL,
+ source_row INTEGER NOT NULL,
+ original JSONB NOT NULL,
+ issues JSONB NOT NULL,
+ imported_by TEXT NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ client_id TEXT REFERENCES clients(id),
+ resolved_at TIMESTAMPTZ,
+ UNIQUE(period,source_row)
+);
+CREATE INDEX IF NOT EXISTS monthly_records_pending ON monthly_records(period,source_row) WHERE client_id IS NULL;

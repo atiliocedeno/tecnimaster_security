@@ -28,3 +28,7 @@
 .tm-import [role=alert]{background:#fff3ed;border-left:3px solid #a33b26;padding:12px}
 .mi-advanced{padding:12px 0;border-top:1px solid #eee}
 @media(max-width:600px){.tm-import .mi-name{flex-basis:auto}.tm-import .mi-tools button{white-space:normal}}
+.tm-import .mi-pending{border-top:1px solid #dedede;margin-top:18px;padding:16px 0 4px}
+.tm-import .mi-resolution{background:#f6f7f8;padding:16px;border-radius:12px;overflow-wrap:anywhere}
+.tm-import .mi-resolution label{margin:12px 0}
+.tm-import .mi-resolution select{width:100%}
