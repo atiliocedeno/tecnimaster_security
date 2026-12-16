@@ -5,7 +5,7 @@ import {DomainError} from './collections.mjs';
 
 import {templateText,templateName,upcomingMonthly,reminderValues} from '../cobranza/monthly-template.mjs';
 
-const sender = '1448050945057871';
+const sender = '1565326460317190';
 const ranks = {sent: 2, failed: 3, delivered: 4, read: 5};
 const monthlyLimit = 500;
 const monthInChile = "date_trunc('month', now() AT TIME ZONE 'America/Santiago')::date";

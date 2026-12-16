@@ -12,7 +12,7 @@ test('shared phone, exact sent text and duplicate replies retain invoice context
   await db.query("INSERT INTO clients(id,name,phone,cars,notes) VALUES('a','Uno','+56911112222','',''),('b','Dos','+56911112222','','')");
   await db.query(`INSERT INTO invoices(id,"clientId",period,due,amount) VALUES('bill','a','2026-10','2026-10-05',100)`);
   await sendReminder(db,{WHATSAPP_TEST_ENABLED:'true',WHATSAPP_TEST_ACCESS_TOKEN:'fixture',WHATSAPP_TEST_RECIPIENT:'56911112222'},'bill',async()=>Response.json({messages:[{id:'out'}]}),'Hola');
-  const event={entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1448050945057871'},messages:[{id:'in',timestamp:'1890000000',from:'56911112222',type:'text',text:{body:'Ya pagué'},context:{id:'out'}}]}}]}]};
+  const event={entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1565326460317190'},messages:[{id:'in',timestamp:'1890000000',from:'56911112222',type:'text',text:{body:'Ya pagué'},context:{id:'out'}}]}}]}]};
   await applyStatuses(db,event);await applyStatuses(db,event);
   const result=await conversation(db,'a');
   assert.deepEqual(result.shared,['Dos']);
@@ -35,7 +35,7 @@ test('custom requests are idempotent and independent of the monthly reminder on 
   await monthly();
   await Promise.all([custom('one'),custom('one')]);
   await custom('two');
-  await applyStatuses(db,{entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1448050945057871'},
+  await applyStatuses(db,{entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1565326460317190'},
    statuses:[{id:'out3',status:'failed'},{id:'out2',status:'read'}]}}]}]});
   assert.equal((await monthly()).wamid,'out1');
   assert.equal((await custom('one')).status,'read');

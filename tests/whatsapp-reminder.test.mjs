@@ -14,10 +14,11 @@ test('one fictional reminder survives concurrent sends and duplicate, out-of-ord
     let calls=0;
     async function transport(url,options) {
       calls++;
+      assert.equal(new URL(url).pathname.split('/').slice(-2).join('/'),'1565326460317190/messages');
       const payload=JSON.parse(options.body);
       assert.equal(payload.to,config.WHATSAPP_TEST_RECIPIENT);
       assert.match(payload.text.body,/15000 CLP/);
-      const callback=status=>({entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1448050945057871'},statuses:[{id:'wamid.test',status,biz_opaque_callback_data:payload.biz_opaque_callback_data}]}}]}]});
+      const callback=status=>({entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1565326460317190'},statuses:[{id:'wamid.test',status,biz_opaque_callback_data:payload.biz_opaque_callback_data}]}}]}]});
       for(const status of ['delivered','delivered','sent','read']) await applyStatuses(db,callback(status));
       return Response.json({messages:[{id:'wamid.test'}]});
     }
@@ -80,7 +81,7 @@ test('failed delivery keeps its diagnosis across duplicate and late callbacks', 
     await db.query("INSERT INTO clients(id,name,phone,cars,notes) VALUES('test','Test','','','')");
     await db.query(`INSERT INTO invoices(id,"clientId",period,due,amount) VALUES('bill','test','2026-11','2026-11-30',1)`);
     await db.query("INSERT INTO whatsapp_test_reminders(invoice_id,correlation,wamid,status,progress) VALUES('bill','test','wamid.test','failed',3)");
-    const update=(status,errors)=>applyStatuses(db,{entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1448050945057871'},statuses:[{id:'wamid.test',status,errors}]}}]}]});
+    const update=(status,errors)=>applyStatuses(db,{entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1565326460317190'},statuses:[{id:'wamid.test',status,errors}]}}]}]});
     const failure={code:131000,title:'Example',error_data:{details:'Fixture detail'}};
     await update('failed',[failure]);
     await update('failed',[]);
