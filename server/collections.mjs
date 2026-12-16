@@ -1,4 +1,4 @@
-import {teams,stages,checkFinding,issuePlan} from '../cobranza/review-rules.mjs';
+import {teams,stages,checkFinding,issuePlan,taskFor,needsDecision,sameDecision} from '../cobranza/review-rules.mjs';
 import {reviewMonthly,clientIndex,cleanName,inactiveKind,departureReasons} from '../cobranza/monthly-review.mjs';
 import {CLIENT_STATUSES} from '../cobranza/client-status.mjs';
 import {advancePlan} from '../cobranza/advance.mjs';
@@ -258,6 +258,7 @@ async function lockRecord(tx,input){
  const saved=await one(tx,'SELECT * FROM monthly_records WHERE id=$1 FOR UPDATE',[input.record]);
  ensure(saved&&!saved.client_id,'Registro ya resuelto o inexistente. Actualiza la lista.',409);
  ensure(saved.review_version===input.version,'Otro usuario cambió el caso. Actualiza los pendientes antes de continuar.',409);
+ saved.history=(await tx.query('SELECT detail FROM monthly_review_log WHERE record_id=$1 ORDER BY revision DESC',[saved.id])).rows;
  return saved;
 }
 async function logReview(tx,input,actor,detail){
@@ -267,10 +268,33 @@ async function logReview(tx,input,actor,detail){
 }
 async function saveMonthly(tx,b,actor){
  if(b.action==='monthlyFollowUp'){
-  const input=z.object({...assignment,draft:draft.optional(),stage:z.enum(stages.slice(1)),due:z.union([date,z.literal('')])}).strict().parse(b.data);
+  const input=z.object({...assignment,issue:z.string(),draft,stage:z.enum([...stages.slice(1),'Resuelta']),due:z.union([date,z.literal('')])}).strict().parse(b.data);
   const saved=await lockRecord(tx,input);
   if(input.draft)ensure(input.draft.findings.length===saved.issues.length&&input.draft.findings.every((f,i)=>
     f.issue===saved.issues[i]&&(!f.option||issuePlan(f.issue).options.includes(f.option))),'El borrador no corresponde a estas observaciones.');
+  const idx=saved.issues.indexOf(input.issue);
+  ensure(idx>=0,'La observación no pertenece a este expediente.');
+  if(input.stage==='Resuelta'){
+   const d=input.draft,item=d.findings[idx];
+   const error=checkFinding(input.issue,item,d.mode);
+   ensure(!error,error);
+   if(needsDecision(input.issue)){
+    if(d.mode==='link'){
+     const target=await one(tx,'SELECT phone,whatsapp FROM clients WHERE id=$1',[d.clientId]);
+     ensure(target,'Selecciona una ficha vigente.');
+     if(issuePlan(input.issue).code==='contact')ensure(phoneInfo(target.whatsapp||target.phone).valid,'Verifica el teléfono de la ficha.');
+    }else ensure(d.mode==='create'&&cleanName(d.name)&&d.name.trim().length>=2&&
+     (phoneInfo(d.phone).valid||(!d.phone&&inactiveKind(saved.original.status)&&issuePlan(input.issue).code!=='contact')),'Verifica nombre y teléfono.');
+   }
+   for(const other of saved.issues){
+    const prior=taskFor(saved,other);
+    if(other===input.issue||!prior.complete)continue;
+    const prev=prior.detail.draft;
+    if(needsDecision(other)&&needsDecision(input.issue))ensure(sameDecision(d,prev),'La ficha difiere de la ya verificada. Reabre la observación anterior.');
+    const fee=prev.findings.find(f=>f.issue===other).values.fee;
+    if(fee!==undefined&&item.values.fee!==undefined)ensure(Number(fee)===Number(item.values.fee),'Los montos mensuales confirmados deben coincidir.');
+   }
+  }
   await logReview(tx,input,actor,input);
   return;
  }
@@ -291,6 +315,13 @@ async function saveMonthly(tx,b,actor){
    const item=input.findings.find(v=>v.issue===issue);
    const error=checkFinding(issue,item,d.mode);
    ensure(!error,issue+' · '+error);
+   const task=taskFor(saved,issue);
+   ensure(task.complete,'Debes resolver cada observación antes de cerrar.');
+   const draft=task.detail.draft;
+   const prior=draft.findings.find(f=>f.issue===issue);
+   ensure(item.option===prior.option&&Object.keys(item.values).length===Object.keys(prior.values).length&&
+    Object.keys(item.values).every(k=>item.values[k]===prior.values[k]),'El resultado cambió. Reabre la observación.');
+   if(needsDecision(issue))ensure(sameDecision(d,draft),'La ficha cambió. Reabre la observación de identidad o contacto.');
   }
   ensure(new Set(input.findings.filter(f=>f.values.fee!==undefined).map(f=>Number(f.values.fee))).size<=1,'Los montos mensuales confirmados deben coincidir.');
   const hasContact=saved.issues.some(v=>issuePlan(v).code==='contact');

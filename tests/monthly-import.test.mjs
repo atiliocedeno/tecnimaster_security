@@ -124,33 +124,49 @@ test('full import retains flagged records, retries safely and links without chan
   const client=(await db.query('SELECT * FROM clients WHERE active=1')).rows[0];
   const link={version:0,team:'Atención al cliente',owner:'QA',
    findings:[{issue:'Nombre o teléfono repetido en la hoja',option:'Corresponde a ficha existente',values:{}}],record:pending[1].id,approved:true,reason:'Identidad verificada',decision:{mode:'link',clientId:client.id}};
+  const identity={version:0,team:link.team,owner:link.owner,record:link.record,issue:link.findings[0].issue,
+   stage:'Resuelta',due:'',reason:link.reason,draft:{...link.decision,name:'',phone:'',cars:'',findings:link.findings}};
+  await assert.rejects(act('monthlyResolve',link),/cada observación/);
+  await act('monthlyFollowUp',identity);
+  link.version=1;
   await act('monthlyResolve',link);
   await assert.rejects(act('monthlyResolve',link),/resuelto/);
   assert.deepEqual((await db.query('SELECT * FROM clients WHERE active=1')).rows[0],client);
-  const follow={version:0,team:'Cobranza',owner:'QA',record:pending[0].id,stage:'Falta respaldo',due:'2026-12-20',reason:'Falta comprobante'};
+  const follow={issue:"Distribuir el abono por período",version:0,team:'Cobranza',owner:'QA',record:pending[0].id,stage:'Falta respaldo',due:'2026-12-20',reason:'Falta comprobante'};
   follow.draft={mode:'create',clientId:'',name:other.name,phone:other.phone,cars:'1',
    findings:pending[0].issues.map(issue=>({issue,option:issue.startsWith('Teléfono')?'Contacto corregido':'',values:{}}))};
   await assert.rejects(act('monthlyFollowUp',{...follow,draft:{...follow.draft,findings:[]}}),/borrador/);
   await act('monthlyFollowUp',follow);
   await assert.rejects(act('monthlyFollowUp',follow),/Otro usuario/);
   assert.equal(await count('clients'),2);
-  assert.equal(await count('monthly_review_log'),2);
+  assert.equal(await count('monthly_review_log'),3);
   const create={...link,version:1,findings:[
    {issue:'Teléfono ausente o inválido',option:'Contacto corregido',values:{}},
    {issue:'Distribuir el abono por período',option:'Abono aplicado al período',values:{paid:'1000',applied:'1000'}}],record:pending[0].id,decision:{mode:'create',name:other.name,phone:row.phone,cars:'1'}};
-  await assert.rejects(act('monthlyResolve',create),/coincidente/);
+  const partial={...follow,version:1,stage:'Resuelta',draft:{...follow.draft,mode:'',phone:'',findings:create.findings}};
+  await act('monthlyFollowUp',partial);
+  await assert.rejects(act('monthlyResolve',{...create,version:2}),/cada observación/);
+  const contact={...partial,team:'Atención al cliente',owner:'Ana',issue:create.findings[0].issue,version:2,draft:{...follow.draft,findings:create.findings}};
+  await act('monthlyFollowUp',contact);
+  create.version=3;
+  await assert.rejects(act('monthlyResolve',create),/ficha cambió/);
+  await act('monthlyFollowUp',{...contact,version:3,stage:'En revisión'});
+  await assert.rejects(act('monthlyResolve',{...create,version:4}),/cada observación/);
+  await act('monthlyFollowUp',{...contact,version:4});
+  create.version=5;
   create.decision.phone=other.phone;
   await assert.rejects(act('monthlyResolve',{...create,version:0}),/Otro usuario/);
   await assert.rejects(act('monthlyResolve',{...create,findings:create.findings.slice(1)}),/todas/);
   await assert.rejects(act('monthlyResolve',{...create,owner:' '}));
   await assert.rejects(act('monthlyResolve',{...create,findings:create.findings.map(f=>({...f,option:'Listo'}))}),/resultado/);
+  await assert.rejects(act('monthlyResolve',{...create,findings:[create.findings[0],{...create.findings[1],values:{paid:'500',applied:'500'}}]}),/resultado cambió/);
   await act('monthlyResolve',create);
   const history=(await db.query("SELECT payload FROM customer_events WHERE payload->'review'->>'decision'='create'")).rows[0].payload.reviewHistory;
-  assert.equal(history.length,2);
+  assert.equal(history.length,6);
   assert.deepEqual(history[0].detail.draft,follow.draft);
   assert.equal(history[0].actor,'demo');
   assert.equal(history[0].detail.reason,follow.reason);
-  assert.deepEqual(history[1].detail.findings,create.findings);
+  assert.deepEqual(history[5].detail.findings,create.findings);
   await act('monthlyArchive',data);
   assert.equal(await count('clients'),3);
   assert.equal((await db.query('SELECT original FROM monthly_records WHERE id=$1',[pending[0].id])).rows[0].original.phone,'sin teléfono');
@@ -171,4 +187,20 @@ test('business review requires consistent payments, coverage and balances',()=>{
  assert.ok(valid('Comprobar saldo y pagos posteriores','Regularizado',{balance:'0'}));
  assert.ok(!valid('Distribuir el abono por período','Distribuido entre períodos',{paid:'100',applied:'101'}));
  assert.ok(!valid('Nombre o teléfono repetido en la hoja','Corresponde a ficha existente',{}));
+});
+
+import {openTasks} from '../cobranza/review-rules.mjs';
+test('an imported row appears in each affected queue until its individual tasks are resolved',()=>{
+ const issues=['Teléfono ausente o inválido','Distribuir el abono por período'];
+ const row={issues,history:[]};
+ const queues=()=>openTasks(row).map(t=>t.team);
+ assert.deepEqual(queues(),['Atención al cliente','Cobranza']);
+ row.history.unshift({detail:{issue:issues[1],team:'Cobranza',stage:'Resuelta'}});
+ assert.deepEqual(queues(),['Atención al cliente']);
+ row.history.unshift({detail:{issue:issues[0],team:'Administración',stage:'Derivado'}});
+ assert.deepEqual(queues(),['Administración']);
+ row.history.unshift({detail:{issue:issues[0],team:'Administración',stage:'Resuelta'}});
+ assert.deepEqual(queues(),[]);
+ row.history.unshift({detail:{issue:issues[1],team:'Cobranza',stage:'En revisión'}});
+ assert.deepEqual(queues(),['Cobranza']);
 });

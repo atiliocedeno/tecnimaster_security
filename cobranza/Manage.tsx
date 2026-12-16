@@ -111,7 +111,7 @@ export function ClientPanel({initialTab,client,data,onMessage,onDemo,onClose,onE
   <p>{e.payload.review.decision==='link'?'Vinculada a ficha existente':'Ficha creada'} · Sin movimientos de dinero</p>
   {e.payload.review.findings.map((f:any)=><p key={f.issue}>{f.issue} · {f.option}
    {Object.entries(f.values).map(([k,v])=><small key={k}> · {fieldNames[k]} {['start','end'].includes(k)?String(v):money(Number(v))}</small>)}</p>)}
-  {e.payload.reviewHistory?.map((h:any,i:number)=><p key={i}>{new Date(h.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago'})} · {h.actor} · {h.detail.stage} · {h.detail.team} · {h.detail.owner||'Sin responsable'} · {h.detail.reason}</p>)}
+  {e.payload.reviewHistory?.map((h:any,i:number)=><p key={i}>{new Date(h.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago'})} · {h.actor} · {h.detail.issue} · {h.detail.stage} · {h.detail.team} · {h.detail.owner||'Sin responsable'} · {h.detail.reason}</p>)}
  </section>}
  {e.payload.sourceNote&&<p>Nota original · {e.payload.sourceNote}</p>}
  {e.payload.notes&&typeof e.payload.notes==='string'&&<p>{e.payload.notes}</p>}

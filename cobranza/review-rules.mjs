@@ -76,3 +76,21 @@ export function relatedContacts(row,clients,rows){
  const matches=c=>cleanName(c.name)===cleanName(r.name)||!!tel&&[c.phone,c.whatsapp].some(n=>phoneInfo(n).normalized===tel);
  return {clients:clients.filter(matches),rows:rows.filter(x=>x.id!==row.id&&matches(x.original))};
 }
+
+// History is newest first. Earlier unscoped assignments belonged to the first issue.
+export function taskFor(row,issue){
+ const entry=row.history.find(h=>(h.detail.issue||row.issues[0])===issue);
+ const detail=entry?.detail;
+ return {issue,team:detail?.team||issuePlan(issue).team,stage:detail?.stage||stages[0],
+  owner:detail?.owner||'',due:detail?.due||'',detail,complete:detail?.stage==='Resuelta'};
+}
+export function openTasks(row){
+ return row.issues.map(i=>taskFor(row,i)).filter(t=>!t.complete);
+}
+export function needsDecision(issue){
+ return ['contact','identity'].includes(issuePlan(issue).code);
+}
+export function sameDecision(current,saved){
+ return current.mode===saved.mode&&(current.mode==='link'?current.clientId===saved.clientId:
+  ['name','phone','cars'].every(k=>current[k].trim()===saved[k].trim()));
+}
