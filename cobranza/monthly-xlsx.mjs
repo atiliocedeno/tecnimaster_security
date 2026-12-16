@@ -80,7 +80,7 @@ export async function monthlyBook(file){
   sheets.sort((a,b)=>b.period.localeCompare(a.period));
   if(!sheets.length)throw Error('No se encontraron hojas de mensualidades con mes y año.');
   const strings=await xml('xl/sharedStrings.xml'),shared=strings?elements(strings,'si').map(text):[];
-  async function read(sheet){
+  async function read(sheet,allowEmpty=false){
     const doc=await xml('xl/'+sheet.target),result=[];
     let header=false;
     for(const row of elements(doc,'row')){
@@ -93,7 +93,10 @@ export async function monthlyBook(file){
         values[col]=(type==='s'?shared[Number(v)]:type==='inlineStr'?text(c):v)?.trim()??'';
       }
       const {A,B,C,D,G,H}=values,line=Number(row.getAttribute('r'));
-      if(!A)continue;
+      if(!A){
+        if(header&&(B||G||H))throw Error('Falta el nombre en la fila '+line+' de '+sheet.label+'. Completa la columna A.');
+        continue;
+      }
       if(!header){
         if(!/^NOMB/.test(cleanName(A))||!cleanName(B).includes('AUTO')||!cleanName(C).includes('MONTO')||!['TOTAL','TOLTA'].includes(cleanName(D))||cleanName(G)!=='ESTADO'||!cleanName(H).includes('WHATSAPP'))
           throw Error('Columnas incompatibles en '+sheet.label+'. Revisa A, B, C, D, G y H.');
@@ -103,8 +106,13 @@ export async function monthlyBook(file){
       if(formulas.some(col=>'ABCDGH'.includes(col)))throw Error('Revisa la fórmula o error en '+sheet.label+', fila '+line+'.');
       result.push({line,name:A,cars:B||'',amount:clp(C),total:clp(D),status:G||'',phone:H||''});
     }
-    if(!result.length||result.length>3000)throw Error('Selecciona una hoja con entre 1 y 3.000 registros.');
+    if(!allowEmpty||result.length)checkRowCount(result.length,sheet.label);
     return result;
   }
   return {sheets,read};
+}
+
+export function checkRowCount(count,label){
+  if(count===0)throw Error('La hoja «'+label+'» está vacía. Completa la plantilla desde la fila 2, guarda el Excel y vuelve a seleccionarlo. También puedes elegir un libro que ya tenga clientes.');
+  if(count>3000)throw Error('La hoja «'+label+'» contiene '+count+' registros. Divide la carga en archivos de hasta 3.000 registros.');
 }

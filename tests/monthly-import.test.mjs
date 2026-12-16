@@ -4,7 +4,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {migrate} from '../server/migrations.mjs';
 import {collectionMutation} from '../server/collections.mjs';
 import {reviewMonthly} from '../cobranza/monthly-review.mjs';
-import {monthlyBook} from '../cobranza/monthly-xlsx.mjs';
+import {monthlyBook,checkRowCount} from '../cobranza/monthly-xlsx.mjs';
 
 const row={line:2,name:'María QA',phone:'+56911112222',cars:'1',amount:12000,total:12000,status:'PAGO'};
 const other={...row,line:3,name:'Segundo QA',phone:'+56911113333'};
@@ -48,4 +48,12 @@ test('approved test contacts only, no invoices or messages, atomic duplicate che
   assert.equal(await count('customer_events'),1);
   for(const table of ['invoices','payments','whatsapp_test_reminders'])assert.equal(await count(table),0);
  }finally{await db.close();}
+});
+
+test('empty templates explain how to add customers, oversized sheets have a separate error',()=>{
+ const label='MENSUALIDAD DICIEMBRE 2026';
+ assert.throws(()=>checkRowCount(0,label),/DICIEMBRE 2026.*vacía.*fila 2/);
+ assert.doesNotThrow(()=>checkRowCount(1,label));
+ assert.doesNotThrow(()=>checkRowCount(3000,label));
+ assert.throws(()=>checkRowCount(3001,label),/3001 registros.*3.000/);
 });
