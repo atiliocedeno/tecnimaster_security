@@ -14,6 +14,7 @@ export function datesFor(client,period){
 export function deadlineFor(invoice){return invoice.grace_until||monthDay(invoice.due.slice(0,7),5,1)}
 export function invoiceStatus(invoice,date=todayCL()){
   if(invoice.voided)return 'Anulado';if(invoice.review)return 'Por revisar';
+  if(invoice.amount===0&&(invoice.exonerated||invoice.lines?.[0]?.exonerated))return 'Exonerado';
   if(invoice.paid>=invoice.amount)return 'Pagado';
   if(date>deadlineFor(invoice))return 'En mora';return invoice.paid>0?'Pago parcial':'Pendiente';
 }

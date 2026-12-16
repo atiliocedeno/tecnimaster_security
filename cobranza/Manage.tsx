@@ -16,7 +16,7 @@ type Save=(body:unknown)=>Promise<boolean>;
 const taxOptions=[['unknown','Por confirmar'],['included','IVA incluido'],['excluded','Neto + IVA 19%'],['exempt','No afecto']];
 const channels=[['whatsapp','WhatsApp'],['email','Correo electrónico'],['both','WhatsApp y correo']];
 const kinds:Record<string,string>={monthly:'Mensualidad',renewal:'Renovación anual',reinstallation:'Reinstalación'};
-const events:Record<string,string>={departure_detail:'Detalle de salida',advance_payment:'Pago adelantado',retired:'Retiro',reactivated:'Reactivación',payment:'Pago',payment_reversed:'Reversa de pago',vehicle_updated:'Cambio de vehículo o tarifa',client_updated:'Datos o contrato',client_created:'Alta de cliente',invoice_created:'Cargo emitido',invoice_review:'Revisión de cargo',invoice_adjusted:'Ajuste de cargo',invoice_voided:'Anulación',document:'Documento y entrega',agreement:'Acuerdo de pago',suspension:'Observación de suspensión',note:'Observación',imported:'Importación'};
+const events:Record<string,string>={monthly_finance:'Regularización financiera',departure_detail:'Detalle de salida',advance_payment:'Pago adelantado',retired:'Retiro',reactivated:'Reactivación',payment:'Pago',payment_reversed:'Reversa de pago',vehicle_updated:'Cambio de vehículo o tarifa',client_updated:'Datos o contrato',client_created:'Alta de cliente',invoice_created:'Cargo emitido',invoice_review:'Revisión de cargo',invoice_adjusted:'Ajuste de cargo',invoice_voided:'Anulación',document:'Documento y entrega',agreement:'Acuerdo de pago',suspension:'Observación de suspensión',note:'Observación',imported:'Importación'};
 type Field={key:string;label:string;help?:string;maxLength?:number;type?:string;options?:string[][];min?:number;max?:number;optional?:boolean};
 function FieldHelp({text}:{text:string}){const [open,setOpen]=useState(false);return <span className="field-help"><button type="button" aria-label={"Ayuda: "+text} aria-expanded={open} onClick={e=>{e.preventDefault();setOpen(!open)}} onKeyDown={e=>{if(e.key==="Escape")setOpen(false)}}>?</button><span role="tooltip" className={open?"help-open":""}>{text}</span></span>}
 function Form({initial,fields,onSave,label='Guardar',busy=false}:{initial:Record<string,any>;fields:Field[];onSave:(v:Record<string,any>)=>Promise<void>;label?:string;busy?:boolean}){
@@ -106,6 +106,11 @@ export function ClientPanel({initialTab,client,data,onMessage,onDemo,onClose,onE
   <p>Monto {e.payload.original.originalAmount||'—'} · Total {e.payload.original.originalTotal||'—'} · IVA {e.payload.original.vat||'—'} · Renovación {e.payload.original.renewal||'—'}</p>
   {e.payload.issues?.length>0&&<p>Observaciones de origen · {e.payload.issues.join(' · ')}</p>}
  </div>}
+ {e.type==='monthly_finance'&&<section className="notes">
+  <strong>{e.payload.request.owner} · {e.payload.plan.period} · fila {e.payload.plan.row}</strong>
+  <p>{e.payload.request.mode==='none'?'Sin movimientos':e.payload.request.mode==='waive'?'Exoneración':'Pago registrado · '+money(e.payload.plan.total)} {e.payload.request.reference}</p>
+  {e.payload.plan.lines.map((l:any)=><p key={l.period}>{l.period} · Cargo {money(l.fee)} · Abono {money(l.pay)} · Saldo {money(l.before)} → {money(l.after)}</p>)}
+ </section>}
  {e.payload.review&&<section className="notes">
   <strong>Revisión cerrada · {e.payload.review.team} · {e.payload.review.owner}</strong>
   <p>{e.payload.review.decision==='link'?'Vinculada a ficha existente':'Ficha creada'} · Sin movimientos de dinero</p>

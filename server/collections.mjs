@@ -1,3 +1,4 @@
+import {monthlyFinance} from './monthly-finance.mjs';
 import {teams,stages,checkFinding,issuePlan,taskFor,needsDecision,sameDecision} from '../cobranza/review-rules.mjs';
 import {reviewMonthly,clientIndex,cleanName,inactiveKind,departureReasons} from '../cobranza/monthly-review.mjs';
 import {CLIENT_STATUSES} from '../cobranza/client-status.mjs';
@@ -37,12 +38,16 @@ export async function collectionsData(db,{scope="full",clientId=""}={}){
  for(const c of clients.rows){const p=phones.get(c.id);if(p.issue)contactWarnings.push({clientId:c.id,message:p.issue});
   for(const other of clients.rows){if(c.id>=other.id)continue;const q=phones.get(other.id);if((p.valid&&q.normalized===p.normalized)||(c.email&&c.email.toLowerCase()===other.email.toLowerCase()))contactWarnings.push({clientId:c.id,otherId:other.id,message:'Contacto compartido con otro cliente; revisar, no fusionar automáticamente'});}
  }
- return {clients:detail?clients.rows.filter(c=>c.id===clientId):clients.rows,invoices:overview?invoices.rows.map(({lines,...i})=>i):invoices.rows,vehicles:vehicles.rows,payments:payments.rows,events:events.rows,settings:settings.rows[0],contactWarnings,imported:imports.rows.length>0,sourceCount:267};
+ return {clients:detail?clients.rows.filter(c=>c.id===clientId):clients.rows,invoices:overview?invoices.rows.map(({lines,...i})=>lines?.[0]?.exonerated?{...i,exonerated:true}:i):invoices.rows,vehicles:vehicles.rows,payments:payments.rows,events:events.rows,settings:settings.rows[0],contactWarnings,imported:imports.rows.length>0,sourceCount:267};
 }
 
 export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={}){
  return transaction(db,async tx=>{
   if(b.action==='deleteClient'||b.action==='deleteInvoice')throw new DomainError('No se permite eliminar historia. Usa Retirar cliente o Anular cargo.',409);
+  if(['monthlyFinancePreview','monthlyFinanceApply'].includes(b.action)){
+   ensure(testImportsEnabled,'Regularización deshabilitada',403);
+   return monthlyFinance(tx,b,actor,{ensure,event,lockedClient});
+  }
   if(['monthlyContacts','monthlyArchive','monthlyResolve','monthlyFollowUp'].includes(b.action)){
    ensure(testImportsEnabled,'Importaciones de prueba deshabilitadas',403);
    return saveMonthly(tx,b,actor);

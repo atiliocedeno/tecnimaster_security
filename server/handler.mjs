@@ -1,3 +1,4 @@
+import {financialQueue} from './monthly-finance.mjs';
 import {conversation,replyInThread} from './conversation.mjs';
 import {monthlyQuota,sandboxEnabled,reminderState,sendReminder} from './test-reminders.mjs';
 import {demoStatus,demoStep} from './demo-loader.mjs';
@@ -28,6 +29,7 @@ export function createHandler(db,config=process.env){
    }
    if(!authenticated)return reply({error:'Inicia sesión para acceder a Cobranza.'},401);
    if(req.method==='GET'){
+    if(action==='monthlyFinance'&&config.COBRANZA_TEST_IMPORTS==='true')return reply(await financialQueue(db));
     if(action==='monthlyPending'&&config.COBRANZA_TEST_IMPORTS==='true'){
       const result=await db.query(`SELECT m.id,m.period,m.original,m.issues,m.review_version,
        coalesce((SELECT json_agg(json_build_object('actor',l.actor,'at',l.created_at,'detail',l.detail) ORDER BY l.revision DESC)
@@ -75,6 +77,7 @@ export function createHandler(db,config=process.env){
    if(b.action==='waTestSend')return reply(await sendReminder(db,config,z.string().max(200).parse(b.id),fetch,z.string().trim().min(1).max(4000).optional().parse(b.data)));
    if(b.action==='demoLoad'){if(config.COBRANZA_TEST_IMPORTS!=='true')return reply({error:'Modo de pruebas deshabilitado'},403);return reply(await demoStep(db,config.COBRANZA_USERNAME));}
    if(b.action==='reversePayment'&&b.data?.paymentId){const found=await db.query('SELECT report_id AS reported_payment_id FROM reported_payment_allocations WHERE payment_id=$1',[b.data.paymentId]);if(found.rows[0]?.reported_payment_id)throw new DomainError('Reversa este pago desde Pagos por validar para conservar vinculada su evidencia.',409);}
+   if(b.action==='monthlyFinancePreview')return reply(await collectionMutation(db,b,config.COBRANZA_USERNAME,{testImportsEnabled:config.COBRANZA_TEST_IMPORTS==='true'}));
    if(b.action.startsWith('service.'))await serviceMutation(db,b,config.COBRANZA_USERNAME);
    else await collectionMutation(db,b,config.COBRANZA_USERNAME,{testImportsEnabled:config.COBRANZA_TEST_IMPORTS==="true"});
    return reply({ok:true});

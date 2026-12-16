@@ -1,0 +1,7 @@
+.tm-finance{border-top:1px solid #dedede;margin-top:10px;padding-top:8px}
+.tm-finance>article{border-top:1px solid #e3dede;padding:16px 0}
+.tm-finance fieldset{border:0;min-width:0;margin:0;padding:0}
+.tm-finance legend{font-weight:700;margin-top:16px}
+.tm-finance .mi-tools label{flex:1 1 155px;min-width:0}
+.tm-finance .mi-tools input{width:100%}
+.tm-finance .mi-resolution article{overflow-wrap:anywhere}
