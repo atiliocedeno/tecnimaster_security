@@ -37,3 +37,16 @@ CREATE TABLE IF NOT EXISTS whatsapp_failed_attempts (
  sent_at TIMESTAMPTZ,
  meta_error JSONB
 );
+
+-- The empty key reserves one reminder per invoice. Custom sends have independent keys.
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='whatsapp_test_reminders'::regclass
+                AND attname='send_key' AND NOT attisdropped) THEN
+   ALTER TABLE whatsapp_test_reminders ADD COLUMN send_key TEXT NOT NULL DEFAULT '';
+   UPDATE whatsapp_test_reminders SET send_key=correlation
+     WHERE quota_month IS NULL AND body LIKE '[Prueba TecniMaster] %';
+   ALTER TABLE whatsapp_test_reminders DROP CONSTRAINT whatsapp_test_reminders_pkey,
+     ADD PRIMARY KEY (invoice_id,send_key);
+ END IF;
+END $$;

@@ -28,13 +28,13 @@ function metaError(error) {
   if (code===null && !description) return null;
   return JSON.stringify({code,description:description?.trim().slice(0,600) || null});
 }
-export async function reminderState(db, id) {
-  const result = await db.query('SELECT status, wamid, meta_error FROM whatsapp_test_reminders WHERE invoice_id=$1',[id]);
+export async function reminderState(db, id, key='') {
+  const result = await db.query('SELECT status, wamid, meta_error FROM whatsapp_test_reminders WHERE invoice_id=$1 AND send_key=$2',[id,key]);
   if (!result.rows.length) return {status:'none'};
   const {status,wamid,meta_error}=result.rows[0];
   return meta_error ? {status,wamid,metaError:meta_error} : {status,wamid};
 }
-export async function sendReminder(db, config, id, transport=fetch, message, template=false) {
+export async function sendReminder(db, config, id, transport=fetch, message, template=false, requestId) {
   if (!sandboxEnabled(config)) throw new DomainError('Prueba deshabilitada',403);
   const to = config.WHATSAPP_TEST_RECIPIENT;
   if (!/^[1-9]\d{7,14}$/.test(to ?? '') || !config.WHATSAPP_TEST_ACCESS_TOKEN)
@@ -46,6 +46,7 @@ export async function sendReminder(db, config, id, transport=fetch, message, tem
     throw new DomainError('Se requiere un cargo revisado con saldo y un destinatario autorizado para pruebas.',400);
   if (template && (!matchesRecipient || !bill.active || !['whatsapp','both'].includes(bill.delivery_method || 'whatsapp') || !upcomingMonthly(bill)))
     throw new DomainError('Elige una mensualidad vigente del destinatario autorizado para esta prueba.',400);
+  const key = !template && message !== undefined ? (requestId ?? randomUUID()) : '';
   const correlation = randomUUID();
   const envelope={messaging_product:'whatsapp',to,biz_opaque_callback_data:correlation};
   const payload = template ? {...envelope,type:'template',template:{name:templateName,language:{code:'es'},
@@ -54,19 +55,19 @@ export async function sendReminder(db, config, id, transport=fetch, message, tem
   const body=template ? templateText.replace(/\{\{(\d)\}\}/g,(_,n)=>payload.template.components[0].parameters[Number(n)-1].text) : payload.text.body;
   const reserved = await transaction(db,async tx=>{
     await tx.query('LOCK TABLE whatsapp_test_reminders IN SHARE ROW EXCLUSIVE MODE');
-    await tx.query(`INSERT INTO whatsapp_failed_attempts(correlation,invoice_id,wamid,quota_month,body,sent_at,meta_error)
+    if (!key) await tx.query(`INSERT INTO whatsapp_failed_attempts(correlation,invoice_id,wamid,quota_month,body,sent_at,meta_error)
       SELECT correlation,invoice_id,wamid,quota_month,body,sent_at,meta_error FROM whatsapp_test_reminders
-      WHERE invoice_id=$1 AND status='failed'`,[id]);
-    const result=await tx.query(`INSERT INTO whatsapp_test_reminders(invoice_id,correlation,recipient,body,sent_at,quota_month)
-      VALUES($1,$2,$3,$4,now(),CASE WHEN $5 THEN ${monthInChile} ELSE NULL END)
-      ON CONFLICT(invoice_id) DO UPDATE SET recipient=$3,body=$4,sent_at=now(),quota_month=excluded.quota_month,
+      WHERE invoice_id=$1 AND send_key='' AND status='failed'`,[id]);
+    const result=await tx.query(`INSERT INTO whatsapp_test_reminders(invoice_id,correlation,recipient,body,sent_at,quota_month,send_key)
+      VALUES($1,$2,$3,$4,now(),CASE WHEN $5 THEN ${monthInChile} ELSE NULL END,$6)
+      ON CONFLICT(invoice_id,send_key) DO UPDATE SET recipient=$3,body=$4,sent_at=now(),quota_month=excluded.quota_month,
         correlation=$2,wamid=NULL,status='pending',progress=0,meta_error=NULL
-      WHERE whatsapp_test_reminders.status IN ('rejected','failed') RETURNING invoice_id`,[id,correlation,to,body,template]);
+      WHERE whatsapp_test_reminders.send_key='' AND whatsapp_test_reminders.status IN ('rejected','failed') RETURNING invoice_id`,[id,correlation,to,body,template,key]);
     if(template && result.rows.length && (await monthlyQuota(tx)).used>monthlyLimit)
       throw new DomainError('Alcanzaste el tope mensual de 500 plantillas de WhatsApp.',429);
     return result;
   });
-  if (!reserved.rows.length) return reminderState(db,id);
+  if (!reserved.rows.length) return reminderState(db,id,key);
   let response, result;
   try {
     response = await transport('https://graph.facebook.com/v25.0/'+sender+'/messages',{
@@ -78,7 +79,7 @@ export async function sendReminder(db, config, id, transport=fetch, message, tem
   const status = response?.ok && typeof wamid==='string' ? 'accepted' :
     response?.status>=400 && response.status<500 && result?.error ? 'rejected' : 'unknown';
   await db.query('UPDATE whatsapp_test_reminders SET status=$2,wamid=$3,progress=1,meta_error=$4::jsonb WHERE correlation=$1 AND progress=0',[correlation,status,status==='accepted'?wamid:null,status==='rejected'?metaError(result.error):null]);
-  return reminderState(db,id);
+  return reminderState(db,id,key);
 }
 export async function applyStatuses(db,event) {
   for (const entry of event.entry) for (const change of entry.changes ?? []) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {migrate} from '../server/migrations.mjs';
 import {conversation} from '../server/conversation.mjs';
-import {sendReminder,applyStatuses} from '../server/test-reminders.mjs';
+import {sendReminder,applyStatuses,monthlyQuota} from '../server/test-reminders.mjs';
 
 test('shared phone, exact sent text and duplicate replies retain invoice context',async()=>{
  const db=new PGlite();
@@ -18,5 +18,32 @@ test('shared phone, exact sent text and duplicate replies retain invoice context
   assert.deepEqual(result.shared,['Dos']);
   assert.deepEqual(result.messages.map(m=>[m.body,m.invoice,m.handled]),[['[Prueba TecniMaster] Hola','bill',true],['Ya pagué','bill',false]]);
   assert.equal((await db.query("SELECT paid FROM invoices WHERE id='bill'")).rows[0].paid,0);
+ }finally{await db.close();}
+});
+
+test('custom requests are idempotent and independent of the monthly reminder on one invoice',async()=>{
+ const db=new PGlite();
+ try{
+  await migrate(db);
+  await db.query("INSERT INTO clients(id,name,phone,cars,notes) VALUES('a','Uno','+56911112222','','')");
+  await db.query(`INSERT INTO invoices(id,"clientId",period,due,amount) VALUES('bill','a','2099-12','2099-12-05',100)`);
+  const config={WHATSAPP_TEST_ENABLED:'true',WHATSAPP_TEST_ACCESS_TOKEN:'fixture',WHATSAPP_TEST_RECIPIENT:'56911112222'};
+  let calls=0;
+  const transport=async()=>Response.json({messages:[{id:'out'+(++calls)}]});
+  const monthly=()=>sendReminder(db,config,'bill',transport,undefined,true);
+  const custom=key=>sendReminder(db,config,'bill',transport,'Hola '+key,false,key);
+  await monthly();
+  await Promise.all([custom('one'),custom('one')]);
+  await custom('two');
+  await applyStatuses(db,{entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'1448050945057871'},
+   statuses:[{id:'out3',status:'failed'},{id:'out2',status:'read'}]}}]}]});
+  assert.equal((await monthly()).wamid,'out1');
+  assert.equal((await custom('one')).status,'read');
+  assert.equal((await custom('two')).status,'failed');
+  assert.equal(calls,3);
+  assert.equal((await monthlyQuota(db)).used,1);
+  const {messages}=await conversation(db,'a');
+  assert.equal(messages.length,3);
+  assert.equal(messages.find(m=>m.wamid==='out2').body,'[Prueba TecniMaster] Hola one');
  }finally{await db.close();}
 });
