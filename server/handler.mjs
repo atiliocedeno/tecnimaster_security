@@ -1,4 +1,4 @@
-import {conversation} from './conversation.mjs';
+import {conversation,replyInThread} from './conversation.mjs';
 import {monthlyQuota,sandboxEnabled,reminderState,sendReminder} from './test-reminders.mjs';
 import {demoStatus,demoStep} from './demo-loader.mjs';
 import {z} from 'zod';
@@ -35,7 +35,7 @@ export function createHandler(db,config=process.env){
         ORDER BY phone,received_at DESC,wamid DESC`);
       return reply(rows.sort((a,b)=>new Date(b.received_at)-new Date(a.received_at)));
     }
-    if(action==='conversation' && sandboxEnabled(config))return reply(await conversation(db,new URL(req.url).searchParams.get('id')));
+    if(action==='conversation' && sandboxEnabled(config))return reply(await conversation(db,new URL(req.url).searchParams.get('id'),config));
     if(action==='waCustomState' && sandboxEnabled(config)){
       const params=new URL(req.url).searchParams;
       return reply(await reminderState(db,params.get('id'),z.string().uuid().parse(params.get('key'))));
@@ -57,6 +57,10 @@ export function createHandler(db,config=process.env){
    }
    if(b.action==='waHandled' && sandboxEnabled(config)){await db.query('UPDATE whatsapp_inbound SET handled=true WHERE wamid=$1',[z.string().max(512).parse(b.id)]);return reply({ok:true});}
    if(b.action==='waMonthlyTemplate')return reply({...await sendReminder(db,config,z.string().max(200).parse(b.id),fetch,undefined,true),quota:await monthlyQuota(db)});
+   if(b.action==='waReply' && sandboxEnabled(config)){
+     const input=z.object({invoice:z.string().min(1).max(200),text:z.string().trim().min(1).max(4000),key:z.string().uuid()}).parse(b.data);
+     return reply(await replyInThread(db,config,z.string().min(1).max(200).parse(b.id),input));
+   }
    if(b.action==='waCustomSend'){
      const {text,key}=z.object({text:z.string().trim().min(1).max(4000),key:z.string().uuid()}).parse(b.data);
      return reply(await sendReminder(db,config,z.string().max(200).parse(b.id),fetch,text,false,key));

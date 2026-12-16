@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {migrate} from '../server/migrations.mjs';
-import {conversation} from '../server/conversation.mjs';
+import {conversation,replyInThread} from '../server/conversation.mjs';
 import {sendReminder,applyStatuses,monthlyQuota} from '../server/test-reminders.mjs';
 
 test('shared phone, exact sent text and duplicate replies retain invoice context',async()=>{
@@ -45,5 +45,32 @@ test('custom requests are idempotent and independent of the monthly reminder on 
   const {messages}=await conversation(db,'a');
   assert.equal(messages.length,3);
   assert.equal(messages.find(m=>m.wamid==='out2').body,'[Prueba TecniMaster] Hola one');
+ }finally{await db.close();}
+});
+
+test('thread replies require a recent inbound, matching invoice and one authorized contact',async()=>{
+ const db=new PGlite();
+ try{
+  await migrate(db);
+  await db.query("INSERT INTO clients(id,name,phone,cars,notes) VALUES('a','Uno','+56911112222','','')");
+  await db.query(`INSERT INTO invoices(id,"clientId",period,due,amount) VALUES('bill','a','2026-10','2026-10-05',100)`);
+  const config={WHATSAPP_TEST_ENABLED:'true',WHATSAPP_TEST_ACCESS_TOKEN:'fixture',WHATSAPP_TEST_RECIPIENT:'56911112222'};
+  const data={invoice:'bill',text:'Hola',key:crypto.randomUUID()};
+  let calls=0;
+  const send=(cfg=config,input=data)=>replyInThread(db,cfg,'a',input,async()=>Response.json({messages:[{id:'out'+(++calls)}]}));
+  await assert.rejects(send(),/plantilla/);
+  await db.query("INSERT INTO whatsapp_inbound(wamid,phone,body,received_at) VALUES ('in','56911112222','Hola',now()-interval '24 hours')");
+  await assert.rejects(send(),/plantilla/);
+  await db.query("UPDATE whatsapp_inbound SET received_at=now()-interval '1 hour'");
+  const thread=await conversation(db,'a',config);
+  assert.ok(thread.remaining>82790&&thread.remaining<=82800);
+  assert.equal(thread.invoice,'bill');
+  await assert.rejects(send({...config,WHATSAPP_TEST_RECIPIENT:'56933334444'}),/autorizado/);
+  await assert.rejects(send(config,{...data,invoice:'other'}),/cargo cambió/);
+  assert.equal((await send()).status,'accepted');
+  await send();
+  await db.query("INSERT INTO clients(id,name,phone,cars,notes) VALUES('b','Dos','+56911112222','','')");
+  await assert.rejects(send(),/compartido/);
+  assert.equal(calls,1);
  }finally{await db.close();}
 });
