@@ -1,4 +1,3 @@
-import {MonthlyPending} from './MonthlyPending';
 import React,{useMemo,useState} from 'react';
 import type {Client} from './logic';
 import {monthlyBook} from './monthly-xlsx.mjs';
@@ -148,6 +147,5 @@ export function MonthlyImport({clients,busy,save}:Props){
       <button type="button" className="primary" disabled={locked||!chosen.length} onClick={()=>{select(chosen.map(r=>r.line));confirm(true);accept(false);}}>Revisar selección</button></>}
    </div>
   </>}
-  {!confirming&&<MonthlyPending clients={clients} busy={locked} save={save}/>}
  </section>;
 }

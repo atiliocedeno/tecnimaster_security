@@ -122,18 +122,53 @@ test('full import retains flagged records, retries safely and links without chan
   await assert.rejects(act('monthlyArchive',{...data,rows:[{...other,line:8},{...row,total:123}]}),/diferentes/);
   assert.equal(await count('monthly_records'),6);
   const client=(await db.query('SELECT * FROM clients WHERE active=1')).rows[0];
-  const link={record:pending[1].id,approved:true,reason:'Identidad verificada',decision:{mode:'link',clientId:client.id}};
+  const link={version:0,team:'Atención al cliente',owner:'QA',
+   findings:[{issue:'Nombre o teléfono repetido en la hoja',option:'Corresponde a ficha existente',values:{}}],record:pending[1].id,approved:true,reason:'Identidad verificada',decision:{mode:'link',clientId:client.id}};
   await act('monthlyResolve',link);
   await assert.rejects(act('monthlyResolve',link),/resuelto/);
   assert.deepEqual((await db.query('SELECT * FROM clients WHERE active=1')).rows[0],client);
-  const create={...link,record:pending[0].id,decision:{mode:'create',name:other.name,phone:row.phone,cars:'1'}};
+  const follow={version:0,team:'Cobranza',owner:'QA',record:pending[0].id,stage:'Falta respaldo',due:'2026-12-20',reason:'Falta comprobante'};
+  follow.draft={mode:'create',clientId:'',name:other.name,phone:other.phone,cars:'1',
+   findings:pending[0].issues.map(issue=>({issue,option:issue.startsWith('Teléfono')?'Contacto corregido':'',values:{}}))};
+  await assert.rejects(act('monthlyFollowUp',{...follow,draft:{...follow.draft,findings:[]}}),/borrador/);
+  await act('monthlyFollowUp',follow);
+  await assert.rejects(act('monthlyFollowUp',follow),/Otro usuario/);
+  assert.equal(await count('clients'),2);
+  assert.equal(await count('monthly_review_log'),2);
+  const create={...link,version:1,findings:[
+   {issue:'Teléfono ausente o inválido',option:'Contacto corregido',values:{}},
+   {issue:'Distribuir el abono por período',option:'Abono aplicado al período',values:{paid:'1000',applied:'1000'}}],record:pending[0].id,decision:{mode:'create',name:other.name,phone:row.phone,cars:'1'}};
   await assert.rejects(act('monthlyResolve',create),/coincidente/);
   create.decision.phone=other.phone;
+  await assert.rejects(act('monthlyResolve',{...create,version:0}),/Otro usuario/);
+  await assert.rejects(act('monthlyResolve',{...create,findings:create.findings.slice(1)}),/todas/);
+  await assert.rejects(act('monthlyResolve',{...create,owner:' '}));
+  await assert.rejects(act('monthlyResolve',{...create,findings:create.findings.map(f=>({...f,option:'Listo'}))}),/resultado/);
   await act('monthlyResolve',create);
+  const history=(await db.query("SELECT payload FROM customer_events WHERE payload->'review'->>'decision'='create'")).rows[0].payload.reviewHistory;
+  assert.equal(history.length,2);
+  assert.deepEqual(history[0].detail.draft,follow.draft);
+  assert.equal(history[0].actor,'demo');
+  assert.equal(history[0].detail.reason,follow.reason);
+  assert.deepEqual(history[1].detail.findings,create.findings);
   await act('monthlyArchive',data);
   assert.equal(await count('clients'),3);
   assert.equal((await db.query('SELECT original FROM monthly_records WHERE id=$1',[pending[0].id])).rows[0].original.phone,'sin teléfono');
   assert.equal((await db.query('SELECT id FROM monthly_records WHERE client_id IS NULL')).rows.length,2);
   for(const table of ['payments','invoices','whatsapp_test_reminders'])assert.equal(await count(table),0);
  }finally{await db.close();}
+});
+
+import {checkFinding} from '../cobranza/review-rules.mjs';
+test('business review requires consistent payments, coverage and balances',()=>{
+ const valid=(issue,option,values)=>!checkFinding(issue,{option,values},'create');
+ const paid=(fee,paid)=>valid('Conciliar monto y total','Pago completo verificado',{fee,paid});
+ assert.ok(paid('12000','12000'));
+ assert.ok(!paid('12000','5000'));
+ assert.ok(!paid('',''));
+ assert.ok(!valid('Confirmar vigencia anual','Cobertura verificada',{start:'2026-11',end:'2026-10'}));
+ assert.ok(!valid('Comprobar saldo y pagos posteriores','Regularizado',{balance:'1'}));
+ assert.ok(valid('Comprobar saldo y pagos posteriores','Regularizado',{balance:'0'}));
+ assert.ok(!valid('Distribuir el abono por período','Distribuido entre períodos',{paid:'100',applied:'101'}));
+ assert.ok(!valid('Nombre o teléfono repetido en la hoja','Corresponde a ficha existente',{}));
 });

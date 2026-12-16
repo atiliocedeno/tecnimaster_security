@@ -29,7 +29,10 @@ export function createHandler(db,config=process.env){
    if(!authenticated)return reply({error:'Inicia sesión para acceder a Cobranza.'},401);
    if(req.method==='GET'){
     if(action==='monthlyPending'&&config.COBRANZA_TEST_IMPORTS==='true'){
-      const result=await db.query('SELECT id,period,original,issues FROM monthly_records WHERE client_id IS NULL ORDER BY period DESC,source_row');
+      const result=await db.query(`SELECT m.id,m.period,m.original,m.issues,m.review_version,
+       coalesce((SELECT json_agg(json_build_object('actor',l.actor,'at',l.created_at,'detail',l.detail) ORDER BY l.revision DESC)
+          FROM monthly_review_log l WHERE l.record_id=m.id),'[]') AS history
+       FROM monthly_records m WHERE m.client_id IS NULL ORDER BY m.period DESC,m.source_row`);
       return reply(result.rows);
     }
     if(action==='waPending' && sandboxEnabled(config)){

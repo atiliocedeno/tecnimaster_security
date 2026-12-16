@@ -1,3 +1,4 @@
+import {fieldNames} from './review-rules.mjs';
 import {inactiveLabel,departureReasons} from './monthly-review.mjs';
 import {Conversation} from './Conversation';
 import {ReminderTest} from './ReminderTest';
@@ -105,6 +106,13 @@ export function ClientPanel({initialTab,client,data,onMessage,onDemo,onClose,onE
   <p>Monto {e.payload.original.originalAmount||'—'} · Total {e.payload.original.originalTotal||'—'} · IVA {e.payload.original.vat||'—'} · Renovación {e.payload.original.renewal||'—'}</p>
   {e.payload.issues?.length>0&&<p>Observaciones de origen · {e.payload.issues.join(' · ')}</p>}
  </div>}
+ {e.payload.review&&<section className="notes">
+  <strong>Revisión cerrada · {e.payload.review.team} · {e.payload.review.owner}</strong>
+  <p>{e.payload.review.decision==='link'?'Vinculada a ficha existente':'Ficha creada'} · Sin movimientos de dinero</p>
+  {e.payload.review.findings.map((f:any)=><p key={f.issue}>{f.issue} · {f.option}
+   {Object.entries(f.values).map(([k,v])=><small key={k}> · {fieldNames[k]} {['start','end'].includes(k)?String(v):money(Number(v))}</small>)}</p>)}
+  {e.payload.reviewHistory?.map((h:any,i:number)=><p key={i}>{new Date(h.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago'})} · {h.actor} · {h.detail.stage} · {h.detail.team} · {h.detail.owner||'Sin responsable'} · {h.detail.reason}</p>)}
+ </section>}
  {e.payload.sourceNote&&<p>Nota original · {e.payload.sourceNote}</p>}
  {e.payload.notes&&typeof e.payload.notes==='string'&&<p>{e.payload.notes}</p>}
  {e.type==='departure_detail'&&<><p>Motivo · {e.payload.category} · Fecha de salida · {e.payload.departureDate||'Por confirmar'}</p>

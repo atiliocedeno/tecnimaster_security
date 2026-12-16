@@ -65,3 +65,13 @@ CREATE TABLE IF NOT EXISTS monthly_records (
  UNIQUE(period,source_row)
 );
 CREATE INDEX IF NOT EXISTS monthly_records_pending ON monthly_records(period,source_row) WHERE client_id IS NULL;
+
+ALTER TABLE monthly_records ADD COLUMN IF NOT EXISTS review_version INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS monthly_review_log (
+ record_id TEXT NOT NULL REFERENCES monthly_records(id),
+ revision INTEGER NOT NULL,
+ actor TEXT NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ detail JSONB NOT NULL,
+ PRIMARY KEY(record_id,revision)
+);

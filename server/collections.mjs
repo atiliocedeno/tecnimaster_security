@@ -1,3 +1,4 @@
+import {teams,stages,checkFinding,issuePlan} from '../cobranza/review-rules.mjs';
 import {reviewMonthly,clientIndex,cleanName,inactiveKind,departureReasons} from '../cobranza/monthly-review.mjs';
 import {CLIENT_STATUSES} from '../cobranza/client-status.mjs';
 import {advancePlan} from '../cobranza/advance.mjs';
@@ -42,7 +43,7 @@ export async function collectionsData(db,{scope="full",clientId=""}={}){
 export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={}){
  return transaction(db,async tx=>{
   if(b.action==='deleteClient'||b.action==='deleteInvoice')throw new DomainError('No se permite eliminar historia. Usa Retirar cliente o Anular cargo.',409);
-  if(['monthlyContacts','monthlyArchive','monthlyResolve'].includes(b.action)){
+  if(['monthlyContacts','monthlyArchive','monthlyResolve','monthlyFollowUp'].includes(b.action)){
    ensure(testImportsEnabled,'Importaciones de prueba deshabilitadas',403);
    return saveMonthly(tx,b,actor);
   }
@@ -248,31 +249,69 @@ function evidence(r,period,batch){
  return {batch,period,sourceRow:r.line,sourceStatus:r.status,contactsOnly:true,sourceNote:r.note||'',
   sourcePhone:r.phone,sourceCars:r.cars,sourceAmount:r.amount,sourceTotal:r.total,lifecycle:inactiveKind(r.status),original:r};
 }
+const assignment={record:id,version,team:z.enum(teams),owner:z.string().trim().min(1).max(100),reason};
+const draft=z.object({mode:z.enum(['','link','create']),clientId:z.string().max(200),name:z.string().max(2000),
+ phone:z.string().max(2000),cars:z.string().max(2000),findings:z.array(z.lazy(()=>finding)).max(50)}).strict();
+const finding=z.object({issue:z.string().min(1).max(200),option:z.string().max(120),
+ values:z.object({fee:z.string(),paid:z.string(),balance:z.string(),applied:z.string(),start:z.string(),end:z.string()}).partial().strict()}).strict();
+async function lockRecord(tx,input){
+ const saved=await one(tx,'SELECT * FROM monthly_records WHERE id=$1 FOR UPDATE',[input.record]);
+ ensure(saved&&!saved.client_id,'Registro ya resuelto o inexistente. Actualiza la lista.',409);
+ ensure(saved.review_version===input.version,'Otro usuario cambió el caso. Actualiza los pendientes antes de continuar.',409);
+ return saved;
+}
+async function logReview(tx,input,actor,detail){
+ await tx.query('INSERT INTO monthly_review_log(record_id,revision,actor,detail) VALUES($1,$2,$3,$4::jsonb)',
+  [input.record,input.version+1,actor,JSON.stringify(detail)]);
+ await tx.query('UPDATE monthly_records SET review_version=review_version+1 WHERE id=$1',[input.record]);
+}
 async function saveMonthly(tx,b,actor){
+ if(b.action==='monthlyFollowUp'){
+  const input=z.object({...assignment,draft:draft.optional(),stage:z.enum(stages.slice(1)),due:z.union([date,z.literal('')])}).strict().parse(b.data);
+  const saved=await lockRecord(tx,input);
+  if(input.draft)ensure(input.draft.findings.length===saved.issues.length&&input.draft.findings.every((f,i)=>
+    f.issue===saved.issues[i]&&(!f.option||issuePlan(f.issue).options.includes(f.option))),'El borrador no corresponde a estas observaciones.');
+  await logReview(tx,input,actor,input);
+  return;
+ }
  await tx.query('LOCK TABLE imports IN EXCLUSIVE MODE');
  await tx.query('LOCK TABLE clients IN SHARE ROW EXCLUSIVE MODE');
  const current=(await tx.query('SELECT id,name,phone,whatsapp,legacy_ref FROM clients')).rows;
  const {names,phones}=clientIndex(current),refs=new Set(current.map(c=>c.legacy_ref));
  if(b.action==='monthlyResolve'){
-  const input=z.object({approved:z.literal(true),record:id,reason,decision:z.discriminatedUnion('mode',[
+  const input=z.object({...assignment,approved:z.literal(true),
+   findings:z.array(finding).min(1).max(50),decision:z.discriminatedUnion('mode',[
    z.object({mode:z.literal('link'),clientId:id}).strict(),
    z.object({mode:z.literal('create'),name:z.string().trim().min(2).max(200),phone:z.string().trim().max(100),cars:z.string().max(80)}).strict()
   ])}).strict().parse(b.data);
-  const saved=await one(tx,'SELECT * FROM monthly_records WHERE id=$1 FOR UPDATE',[input.record]);
-  ensure(saved&&!saved.client_id,'Registro ya resuelto o inexistente. Actualiza la lista.',409);
+  const saved=await lockRecord(tx,input);
   const d=input.decision,r=saved.original;
+  ensure(input.findings.length===saved.issues.length,'Resuelve todas las observaciones antes de cerrar.');
+  for(const issue of saved.issues){
+   const item=input.findings.find(v=>v.issue===issue);
+   const error=checkFinding(issue,item,d.mode);
+   ensure(!error,issue+' · '+error);
+  }
+  ensure(new Set(input.findings.filter(f=>f.values.fee!==undefined).map(f=>Number(f.values.fee))).size<=1,'Los montos mensuales confirmados deben coincidir.');
+  const hasContact=saved.issues.some(v=>issuePlan(v).code==='contact');
   let client;
   if(d.mode==='link'){
    ensure(current.some(c=>c.id===d.clientId),'La ficha seleccionada ya no existe.',409);
+   const target=current.find(c=>c.id===d.clientId);
+   if(hasContact)ensure(phoneInfo(target.whatsapp||target.phone).valid,'Corrige primero el teléfono de la ficha existente.');
    client=d.clientId;
   }else{
    const phone=phoneInfo(d.phone).normalized,ref='xlsx-'+saved.period+'-'+r.line;
    ensure(!names.has(cleanName(d.name))&&(!phone||!phones.has(phone))&&!refs.has(ref),'Ya existe una ficha coincidente. Revisa la identidad antes de vincular.',409);
-   ensure(!d.phone||phone,'Corrige el teléfono antes de continuar.');
+   ensure((!hasContact&&!d.phone)||phone,'Corrige el teléfono antes de continuar.');
    client=await createMonthlyClient(tx,{...r,...d},ref);
   }
   await tx.query('UPDATE monthly_records SET client_id=$1,resolved_at=now() WHERE id=$2',[client,saved.id]);
-  await event(tx,client,'imported',input.reason,{...evidence(r,saved.period,saved.id),decision:d.mode,issues:saved.issues},actor);
+  const review={team:input.team,owner:input.owner,stage:'Resuelto',findings:input.findings,reason:input.reason,decision:d.mode};
+  await logReview(tx,input,actor,review);
+  const log=await tx.query('SELECT actor,created_at,detail FROM monthly_review_log WHERE record_id=$1 ORDER BY revision',[saved.id]);
+  await event(tx,client,'imported',input.reason,{...evidence(r,saved.period,saved.id),decision:d.mode,
+   issues:saved.issues,review,reviewHistory:log.rows},actor);
   return;
  }
  const archive=b.action==='monthlyArchive';
