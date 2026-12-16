@@ -1,3 +1,4 @@
+import {clientIndex,cleanName} from '../cobranza/monthly-review.mjs';
 import {CLIENT_STATUSES} from '../cobranza/client-status.mjs';
 import {advancePlan} from '../cobranza/advance.mjs';
 import {z} from 'zod';
@@ -41,6 +42,36 @@ export async function collectionsData(db,{scope="full",clientId=""}={}){
 export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={}){
  return transaction(db,async tx=>{
   if(b.action==='deleteClient'||b.action==='deleteInvoice')throw new DomainError('No se permite eliminar historia. Usa Retirar cliente o Anular cargo.',409);
+  if(b.action==='monthlyContacts'){
+   ensure(testImportsEnabled,'Importaciones de prueba deshabilitadas',403);
+   const {period,rows}=z.object({
+    approved:z.literal(true),period:month,
+    rows:z.array(z.object({
+     line:z.number().int().min(2).max(1048576),name:z.string().trim().min(2).max(200),
+     phone:z.string().max(100),cars:z.string().max(80),status:z.literal('PAGO'),
+     amount:clp,total:clp
+    }).strict()).min(1).max(3000)
+   }).strict().parse(b.data);
+   await tx.query('LOCK TABLE imports IN EXCLUSIVE MODE');
+   await tx.query('LOCK TABLE clients IN SHARE ROW EXCLUSIVE MODE');
+   const current=(await tx.query('SELECT name,phone,whatsapp,legacy_ref FROM clients')).rows;
+   const {names,phones}=clientIndex(current),refs=new Set(current.map(c=>c.legacy_ref));
+   const batch=randomUUID();
+   for(const r of rows){
+    const phone=phoneInfo(r.phone).normalized,name=cleanName(r.name),ref='xlsx-'+period+'-'+r.line;
+    ensure(phone&&name&&r.amount>0&&r.amount===r.total,'Fila '+r.line+' pendiente de revisión.');
+    ensure(!names.has(name)&&!phones.has(phone)&&!refs.has(ref),
+      'Coincidencia en fila '+r.line+'. No se guardó el lote. Actualiza la cartera y vuelve a revisar.',409);
+    names.add(name);phones.add(phone);refs.add(ref);
+    const client=randomUUID();
+    await tx.query(`INSERT INTO clients(id,name,phone,cars,notes,active,billing_mode,legacy_ref,contact_review,lifecycle)
+      VALUES($1,$2,$3,$4,'',1,'legacy',$5,true,'active')`,[client,r.name,phone,r.cars,ref]);
+    await event(tx,client,'imported','Alta desde Excel, sin movimientos ni autorización de envíos',
+      {batch,period,sourceRow:r.line,sourceStatus:r.status,contactsOnly:true},actor);
+   }
+   await tx.query('INSERT INTO imports(id) VALUES($1)',['xlsx-'+batch]);
+   return;
+  }
   if(b.action==='client'){
    const input=clientInput.parse(b.data),old=await one(tx,'SELECT * FROM clients WHERE id=$1 FOR UPDATE',[input.id]);
    if(old){ensure(input.version===old.version,'El cliente cambió. Recarga antes de guardar.',409);ensure(input.active===old.active,'Usa Retirar o Reactivar para cambiar el estado.',409)}

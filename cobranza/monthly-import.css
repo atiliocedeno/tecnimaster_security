@@ -1,0 +1,16 @@
+.tm-import{background:white;border:1px solid #dfdfe1;border-radius:14px;padding:18px;margin:16px 0;min-width:0;max-width:100%;color:#242832}
+.tm-import h3{margin:0 0 6px}
+.tm-import p,.tm-import small{color:#525a62;line-height:1.55}
+.tm-import [role=alert]{color:#8e1c1c}
+.tm-import .mi-tools{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.tm-import label{display:block;max-width:100%;font-size:14px;font-weight:600}
+.tm-import :is(input:not([type=checkbox]),select){display:block;max-width:100%;margin-top:5px;min-height:40px}
+.tm-import input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#8e1c1c}
+.tm-import .mi-scroll{overflow:auto;max-height:52vh;margin-top:12px;border:1px solid #e7e2e2;border-radius:10px}
+.tm-import table{width:100%;border-collapse:collapse;min-width:820px}
+.tm-import table :is(td,th){padding:10px;text-align:left;white-space:normal;font-size:13px;vertical-align:top}
+.tm-import table th{position:sticky;top:0;background:#f7f5f5;z-index:1}
+.tm-import table td:last-child{min-width:200px}
+.tm-import small{display:block;margin-top:4px}
+.tm-import tr:has(input:checked){background:#fbefef}
+@media(max-width:600px){.tm-import{padding:12px}.tm-import .mi-tools>*{width:100%}}
