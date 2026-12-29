@@ -3,12 +3,12 @@ import {createPortal} from 'react-dom';
 import {Check,ChevronDown} from 'lucide-react';
 import './dropdown.css';
 
-type Props=Pick<React.SelectHTMLAttributes<HTMLSelectElement>,'children'|'value'|'required'|'disabled'|'onChange'|'aria-label'>;
+type Props=Pick<React.SelectHTMLAttributes<HTMLSelectElement>,'children'|'value'|'required'|'disabled'|'onChange'|'aria-label'>&{displayValue?:string};
 type Item={label:string;disabled:boolean};
 const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
 // Keep the form's validation and bubbling change event. Only the custom control is interactive.
-export function Dropdown(props:Props){
+export function Dropdown({displayValue,...props}:Props){
  const source=useRef<HTMLSelectElement>(null),button=useRef<HTMLButtonElement>(null);
  const menu=useRef<HTMLDivElement>(null),id=useId();
  const [items,setItems]=useState<Item[]>([]),[active,highlight]=useState(-1);
@@ -32,7 +32,7 @@ export function Dropdown(props:Props){
    const w=document.documentElement.clientWidth,h=window.innerHeight;
    if(!rect.width||rect.bottom<=0||rect.top>=h){show(false);return}
    const below=h-rect.bottom-16,above=rect.top-16;
-   const width=Math.min(w-20,Math.max(210,rect.width));
+   const width=Math.min(w-20,Math.max(displayValue?280:210,rect.width));
    panel.style.width=width+'px';
    panel.style.left=Math.max(10,Math.min(rect.left,w-width-10))+'px';
    const up=below<Math.min(300,panel.scrollHeight+2)&&above>below;
@@ -58,7 +58,7 @@ export function Dropdown(props:Props){
    window.removeEventListener('resize',position);
    window.removeEventListener('scroll',scroll,true);
   };
- },[open,items]);
+ },[open,items,displayValue]);
  useLayoutEffect(()=>{
   if(open)menu.current?.children[active]?.scrollIntoView({block:'nearest'});
  },[open,active]);
@@ -108,7 +108,7 @@ export function Dropdown(props:Props){
     aria-activedescendant={open&&active>=0?id+'-'+active:undefined}
     aria-required={props.required} aria-invalid={invalid} disabled={props.disabled||!items.length}
     onClick={()=>open?show(false):expand()} onKeyDown={keyboard}>
-   <span>{items[selected]?.label||'Selecciona'}</span><ChevronDown size={17} aria-hidden="true"/>
+   <span>{displayValue||items[selected]?.label||'Selecciona'}</span><ChevronDown size={17} aria-hidden="true"/>
   </button>
   <select {...props} ref={source} aria-label={undefined} hidden aria-hidden="true" tabIndex={-1}
     onInvalid={e=>{e.preventDefault();flag(true);button.current?.focus()}}/>

@@ -1,0 +1,6 @@
+.modal .phone-field{min-width:0;margin:17px 0}
+.modal .phone-field>label{margin:0 0 7px}
+.phone-pair{display:grid;grid-template-columns:116px minmax(0,1fr);gap:8px;align-items:stretch}
+.modal .phone-pair .tm-trigger[role=combobox]{gap:5px;padding-left:9px;padding-right:14px}
+.modal .phone-pair input[type=tel]{min-width:0;width:100%;margin:0;padding:10px;border:1px solid #dcd8d8;background:white;color:#30343b;font-size:15px}
+@media(max-width:650px){.modal .phone-pair input[type=tel]{font-size:16px}}
