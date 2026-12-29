@@ -5,11 +5,16 @@ import {templateText,reminderValues,upcomingMonthly} from '../monthly-template.m
 // Reserved fictional numbers. Upgrade existing browsers once without replacing edited contacts.
 export async function prepareContacts(tx){
  await tx.exec('CREATE TABLE IF NOT EXISTS preview_manual(invoice text PRIMARY KEY, month text NOT NULL)');
- const result=await tx.query("INSERT INTO preview_batches VALUES('manual-contacts') ON CONFLICT DO NOTHING RETURNING id");
+ for(const [batch,pattern] of [
+  ['manual-contacts','^qa-demo-0(1[7-9]|2[0-8]|4[1-9]|5[0-2])$'],
+  ['overdue-contacts','^qa-demo-0(0[5-9]|1[0-5])$'] // 016 remains email-only for the correction tab.
+ ]){
+ const result=await tx.query("INSERT INTO preview_batches VALUES($1) ON CONFLICT DO NOTHING RETURNING id",[batch]);
  if(result.rows.length)await tx.query(`UPDATE clients SET whatsapp='+120255501'||right(id,2),delivery_method='both'
-  WHERE id ~ '^qa-demo-0(1[7-9]|2[0-8]|4[1-9]|5[0-2])$' AND version=0
+  WHERE id ~ $1 AND version=0
   AND delivery_method='email' AND coalesce(whatsapp,'')='' AND coalesce(phone,'')=''
-  AND email=right(id,3)||'@example.invalid'`);
+  AND email=right(id,3)||'@example.invalid'`,[pattern]);
+ }
 }
 
 const reviews=new Map();

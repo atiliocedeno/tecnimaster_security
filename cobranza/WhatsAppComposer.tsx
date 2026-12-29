@@ -8,6 +8,8 @@ import {templateText,upcomingMonthly,reminderValues} from './monthly-template.mj
 import {ReminderTest} from './ReminderTest';
 import {Modal} from './Modal';
 export function WhatsAppComposer({clients,invoices,ids,period,onClose,onCorrect,testRecipient}:{testRecipient?:string;clients:Client[];invoices:Invoice[];ids:string[]|null;period:string;onClose:()=>void;onCorrect:(c:Client)=>void}){
+ const simulation=import.meta.env.COBRANZA_PREVIEW;
+ if(simulation)testRecipient=undefined;
  const [template,setTemplate]=useState('Hola {nombre}, te escribimos desde TecniMaster sobre tu servicio. ¿Tienes alguna consulta sobre tu mensualidad?');
  const [custom,setCustom]=useState<Record<string,string>>({}),[opened,setOpened]=useState<string[]>([]),[group,setGroup]=useState('ready'),[page,setPage]=useState(1);
  const [messageMode,setMessageMode]=useState<'monthly'|'custom'>('monthly');
@@ -41,7 +43,12 @@ export function WhatsAppComposer({clients,invoices,ids,period,onClose,onCorrect,
  <ReminderTest key={invoice.id} id={invoice.id} eligible={!!message.trim() && message.trim().length<=4000} message={message.trim()}/>
  {message.trim().length>4000&&<p>Reduce el texto a 4000 caracteres para enviar la prueba.</p>}</>
  : <p>El envío por API está habilitado para el número de prueba terminado en {testRecipient.slice(-4)}.</p>)}
- {message.trim()?<a className="manual-chat" href={`https://wa.me/${phoneInfo(c.whatsapp||c.phone).normalized.replace('+','')}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" onClick={()=>setOpened(v=>v.includes(c.id)?v:[...v,c.id])}><MessageCircle size={16}/>{opened.includes(c.id)?'Volver a abrir WhatsApp':'Abrir chat para envío manual'}</a>:<p>Escribe un mensaje antes de abrir WhatsApp.</p>}{opened.includes(c.id)&&<small>Chat abierto; no hay confirmación de envío.</small>}</>}</article>)}</div>
+ {!message.trim()?<p>Escribe un mensaje antes de abrir WhatsApp.</p>:simulation?
+  <button type="button" className="manual-chat" onClick={()=>setOpened(v=>v.includes(c.id)?v:[...v,c.id])}>
+   <MessageCircle size={16}/>{opened.includes(c.id)?'Volver a abrir WhatsApp':'Abrir chat para envío manual'} · Simulación
+  </button>:
+  <a className="manual-chat" href={`https://wa.me/${phoneInfo(c.whatsapp||c.phone).normalized.replace('+','')}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" onClick={()=>setOpened(v=>v.includes(c.id)?v:[...v,c.id])}><MessageCircle size={16}/>{opened.includes(c.id)?'Volver a abrir WhatsApp':'Abrir chat para envío manual'}</a>}
+ {opened.includes(c.id)&&<small role="status">{simulation?'Apertura simulada. No se abrió WhatsApp ni se envió el mensaje.':'Chat abierto; no hay confirmación de envío.'}</small>}</>}</article>)}</div>
  {!list.length&&(!individual||!selectedBill||messageMode==='custom')&&<p>{individual?'Este cliente no tiene mensualidades vencidas en el período seleccionado.':group==='ready'?'No hay destinatarios listos. Revisa la pestaña Necesitan corrección.':'No hay contactos que corregir.'}</p>}
  {pages>1&&<footer className="table-footer"><span>Página {current} de {pages}</span><div><button disabled={current<=1} onClick={()=>setPage(current-1)}>Anterior</button><button disabled={current>=pages} onClick={()=>setPage(current+1)}>Siguiente</button></div></footer>}
  </>}

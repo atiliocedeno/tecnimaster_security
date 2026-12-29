@@ -83,6 +83,12 @@ test('Original manual reminder uses dummy contacts, requires current approval an
  const {prepareContacts,localReminder}=await import('../cobranza/preview/manual.mjs');
  const db=new PGlite();t.after(()=>db.close());await migrate(db);
  await db.transaction(async tx=>{await seed(tx);await expandDemo(tx);await prepareContacts(tx)});
+ await db.transaction(prepareContacts);
+ const late=(await db.query("SELECT id,whatsapp,delivery_method FROM clients WHERE name LIKE 'Demo Mora %' ORDER BY id")).rows;
+ assert.equal(late.length,12);
+ assert.equal(late.filter(c=>c.delivery_method==='both'&&/^\+120255501\d{2}$/.test(c.whatsapp)).length,11);
+ assert.equal(late.at(-1).delivery_method,'email');
+ assert.equal(new Set(late.map(c=>c.whatsapp)).size,12);
  const id='qa-charge-041';
  const review=()=>localReminder(db,{action:'manualPreview',id});
  const send=data=>localReminder(db,{action:'manualSend',id,data});
