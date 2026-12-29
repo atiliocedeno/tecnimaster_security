@@ -8,7 +8,7 @@ import {seedServices,serviceData,serviceMutation} from '../../server/services.mj
 import {financialQueue} from '../../server/monthly-finance.mjs';
 import {pendingCases} from '../../server/pending.mjs';
 import {movements} from '../../server/movements.mjs';
-import {seed} from './seed.mjs';
+import {seed,expandDemo} from './seed.mjs';
 
 let db;
 const actor='Operador de prueba';
@@ -19,10 +19,11 @@ export async function start(){
      if(!lock)throw Error('Otra pestaña está abierta');
      db=new PGlite('idb://tm-cobranzas-preview-v1');
      await db.transaction(async tx=>{
-       if((await tx.query("SELECT to_regclass('public.collection_settings') AS ready")).rows[0].ready)return;
+       if((await tx.query("SELECT to_regclass('public.collection_settings') AS ready")).rows[0].ready)return expandDemo(tx);
        for(const sql of [schema,collections,status,services])await tx.exec(sql);
        await seedServices(tx);
        await seed(tx);
+       await expandDemo(tx);
      });
      resolve();
      // IndexedDB-backed PGlite requires a single writer for the lifetime of this page.
