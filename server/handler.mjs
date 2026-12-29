@@ -1,3 +1,4 @@
+import {manualReminder,manualEnabled} from './manual.mjs';
 import {financialQueue} from './monthly-finance.mjs';
 import {conversation,replyInThread} from './conversation.mjs';
 import {monthlyQuota,sandboxEnabled,reminderState,sendReminder} from './test-reminders.mjs';
@@ -62,10 +63,15 @@ export function createHandler(db,config=process.env){
     const params=new URL(req.url).searchParams;
     const scope=z.enum(['full','overview','client','payments']).parse(params.get('scope')||'full');
     const clientId=scope==='client'?z.string().min(1).max(200).parse(params.get('clientId')):'';
-    return reply({...await collectionsData(db,{scope,clientId}),messagingDisabled:production,waTestEnabled:messaging,waTestRecipient:messaging?config.WHATSAPP_TEST_RECIPIENT:undefined,testImportsEnabled:demo,monthlyEnabled:monthly});
+    return reply({...await collectionsData(db,{scope,clientId}),manualWhatsApp:manualEnabled(config),messagingDisabled:production,waTestEnabled:messaging,waTestRecipient:messaging?config.WHATSAPP_TEST_RECIPIENT:undefined,testImportsEnabled:demo,monthlyEnabled:monthly});
    }
    const b=z.object({action:z.string(),data:z.unknown().optional(),id:z.unknown().optional()}).parse(await req.json());
    if(production&&(b.action.startsWith('wa')||['import','importTest','monthlyContacts','demoLoad'].includes(b.action)))return reply({error:'Acción deshabilitada en producción'},403);
+   if(b.action==='manualPreview'||b.action==='manualSend'){
+     const send=b.action==='manualSend';
+     const proof=send?z.object({approved:z.literal(true),expires:z.number().int(),signature:z.string().regex(/^[a-f0-9]{64}$/)}).parse(b.data):null;
+     return reply(await manualReminder(db,config,z.string().min(1).max(200).parse(b.id),req.headers.get('cookie'),proof));
+   }
    if(b.action==='waNotificationsSeen' && sandboxEnabled(config)){
      const ids=z.array(z.string().min(1).max(512)).min(1).max(500).parse(b.data);
      await db.query('UPDATE whatsapp_inbound SET notification_seen=true WHERE wamid=ANY($1::text[]) AND NOT notification_seen',[ids]);

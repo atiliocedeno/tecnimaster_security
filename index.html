@@ -53,11 +53,11 @@
   <link href="assets/vendor/remixicon/remixicon.css" rel="stylesheet">
 
   <!-- Template Main CSS File -->
-  <link href="assets/css/style.css" rel="stylesheet">
-  <link href="assets/css/sections-modern.css" rel="stylesheet">
-  <link href="assets/css/products.css" rel="stylesheet">
-  <link href="assets/css/products.css" rel="stylesheet">
-  <link href="assets/css/products.css" rel="stylesheet">
+  <link href="assets/css/style.css?v=c60bd02" rel="stylesheet">
+  <link href="assets/css/sections-modern.css?v=c60bd02" rel="stylesheet">
+  <link href="assets/css/products.css?v=c60bd02" rel="stylesheet">
+  <link href="assets/css/products.css?v=c60bd02" rel="stylesheet">
+  <link href="assets/css/products.css?v=c60bd02" rel="stylesheet">
 
 
   <script type="application/ld+json">
@@ -73,10 +73,9 @@
       "email": "technicianmaster18@gmail.com",
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": "Avenida Libertador Bernardo O'Higgins 4877",
-        "addressLocality": "Estación Central",
+        "streetAddress": "Avenida Manuel Antonio Matta 130",
+        "addressLocality": "Santiago",
         "addressRegion": "Región Metropolitana",
-        "postalCode": "9160000",
         "addressCountry": "CL"
       },
       "areaServed": {
@@ -123,6 +122,35 @@
     }
   </script>
 
+  <style>
+    .quick-contact{display:none}
+    #faq,#contact,#team,#features{scroll-margin-top:88px}
+    @media(max-width:1199.98px){
+      body>a.phone,body>a.whatsapp{display:none!important}
+      #header .quick-contact{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:14px}
+      #header .quick-contact a{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 14px;border-radius:24px;color:#fff;font:700 14px/1 Arial,sans-serif;text-decoration:none}
+      #header .quick-chat{background:#08794c}
+      #header .quick-call{background:#bd2829}
+      #header .quick-contact i{font-size:20px}
+      #header .quick-contact a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+      #header:has(.navbar-mobile) .quick-contact{visibility:hidden}
+    }
+    @media(min-width:992px) and (max-width:1199.98px){
+      #header .quick-contact{order:3;margin:0 0 0 8px}
+      #header .quick-contact .quick-chat{display:none}
+      #header .quick-contact .quick-call{padding:0 10px}
+      #header .navbar{margin-left:auto}
+      #header .navbar>ul>li>a{padding-left:13px}
+    }
+    @media(max-width:420px){
+      #header .quick-contact{gap:6px;margin-right:10px}
+      #header .quick-contact a{padding:0 10px;font-size:12px}
+    }
+    @media(max-width:370px){
+      #header .quick-chat span{display:none}
+      #header .quick-contact .quick-chat{width:44px}
+    }
+  </style>
 </head>
 
 <body>
@@ -137,13 +165,17 @@
       <!-- Uncomment below if you prefer to use an image logo -->
       <a href="/" class="logo" aria-label="Tecnimaster Security, inicio"><img src="assets/img/logo-comprimido.png" alt="Tecnimaster Security" class="img-fluid"></a>
 
+      <div class="quick-contact" role="group" aria-label="Contacto rápido">
+        <a class="quick-chat" href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." target="_blank" rel="noopener noreferrer" aria-label="WhatsApp comercial"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp</span></a>
+        <a class="quick-call" href="tel:+56956100303" aria-label="SOS, llamar al servicio 24/7">SOS</a>
+      </div>
       <nav id="navbar" class="navbar">
         <ul>
 
           <li><a class="nav-link scrollto" href="#inicio">Inicio</a></li>
-          <li><a class="nav-link scrollto" href="#about">Ayuda</a></li>
+          <li><a class="nav-link scrollto" href="#faq">Ayuda</a></li>
           <li><a class="nav-link scrollto" href="#features">Equipos</a></li>
-          <li><a class="nav-link scrollto" href="#team">Team</a></li>
+          <li><a class="nav-link scrollto" href="#team">Equipo</a></li>
           <li><a class="nav-link scrollto" href="#contact">Contacto</a></li>
           <li class="dropdown"><a href="#" aria-haspopup="true"><span>Acceso a plataforma</span> <i class="bi bi-chevron-down"></i></a>
             <ul>
@@ -155,7 +187,7 @@
           </li>
 
 
-          <li><a class="nav-link getstarted" href="https://wa.link/cd0kfq." target="_blank" rel="noopener noreferrer">WhatsApp<img class="logo_Wh"
+          <li><a class="nav-link getstarted" href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." target="_blank" rel="noopener noreferrer">WhatsApp<img class="logo_Wh"
                 src="assets/img/whatsapp.png" alt="" aria-hidden="true"></a> </li>
         </ul>
         <button class="bi bi-list mobile-nav-toggle" type="button" aria-label="Abrir menú de navegación" aria-controls="navbar" aria-expanded="false"></button>
@@ -198,7 +230,7 @@
       <p class="hero-description">Tecnología GPS, inmovilizadores inteligentes y acompañamiento experto para proteger lo que te mueve.</p>
       <div class="hero-actions">
         <a class="button button-primary scrollto" href="#contact">Cotizar protección</a>
-        <a class="button button-secondary" href="tel:956100303"><i class="bi bi-telephone"></i> Llamar al 24/7</a>
+        <a class="button button-secondary" href="tel:+56956100303"><i class="bi bi-telephone"></i> Llamar al 24/7</a>
       </div>
       <ul class="hero-proof" aria-label="Principales beneficios">
         <li><i class="bi bi-shield-check"></i> Instalación profesional</li>
@@ -254,33 +286,16 @@
 
     <!-- ======= About Section ======= -->
     <section id="about" class="about location-section" aria-labelledby="location-title">
-      <div class="container" data-aos="fade-up">
+      <div class="container">
         <article class="location-card">
-          <div class="location-media" data-aos="fade-right" data-aos-delay="80">
-            <div class="location-video-shell">
-              <video id="location-video" controls muted preload="metadata" playsinline poster="assets/img/hero-bg.png" aria-label="Video con el recorrido para llegar a nuestra sucursal">
-                <source src="assets/img/ubicacion.mp4" type="video/mp4">
-                Tu navegador no soporta videos HTML5.
-              </video>
-            </div>
+          <div class="location-media" style="width:100%;min-width:0">
+            <iframe title="Mapa de TecniMaster en Av. Manuel Antonio Matta 130, Santiago" src="https://www.google.com/maps?q=Avenida+Manuel+Antonio+Matta+130%2C+Santiago%2C+Chile&amp;z=17&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" style="display:block;width:100%;height:clamp(285px,36vw,425px);border:0;border-radius:22px" allowfullscreen></iframe>
           </div>
-
-          <div class="location-content" data-aos="fade-left" data-aos-delay="120">
-            <span class="location-eyebrow">Ubicación y acceso</span>
-            <h3 id="location-title">¿Cómo llegar a nuestra sucursal?</h3>
-            <p>Te mostramos el recorrido para que llegues de forma rápida y sin complicaciones.</p>
-
-            <ul class="location-points" aria-label="Ventajas de visitarnos">
-              <li>Fácil acceso.</li>
-              <li>Estacionamiento disponible.</li>
-              <li>Atención especializada.</li>
-              <li>Repuestos y accesorios originales.</li>
-              <li>Servicio rápido y confiable.</li>
-            </ul>
-
-            <a class="location-cta" href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Libertador+Bernardo+O%27Higgins+4877%2C+Estaci%C3%B3n+Central%2C+Chile" target="_blank" rel="noopener noreferrer">
-              Visítanos hoy
-            </a>
+          <div class="location-content">
+            <span class="location-eyebrow">Nueva dirección</span>
+            <h3 id="location-title">Av. Manuel Antonio Matta 130</h3>
+            <p>Santiago, Región Metropolitana, Chile</p>
+            <a class="location-cta" href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Manuel+Antonio+Matta+130%2C+Santiago%2C+Chile" target="_blank" rel="noopener noreferrer">Ver en Google Maps</a>
           </div>
         </article>
       </div>
@@ -317,13 +332,13 @@
           </div>
           <div class="conversion-actions">
             <a class="button button-primary" href="#contact">Solicitar cotización</a>
-            <a class="conversion-phone" href="tel:956100303"><i class="bi bi-telephone"></i> 9 5610 0303</a>
+            <a class="conversion-phone" href="tel:+56956100303"><i class="bi bi-telephone"></i> 9 5610 0303</a>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="faq" aria-labelledby="faq-title">
+    <section id="faq" class="faq" aria-labelledby="faq-title">
       <div class="container">
         <div class="faq-heading" data-aos="fade-up">
           <p class="eyebrow">Resolvemos tus dudas</p>
@@ -333,7 +348,7 @@
         <div class="faq-list" data-aos="fade-up" data-aos-delay="100">
           <details>
             <summary>¿Qué hago si mi vehículo fue robado?</summary>
-            <p>Mantén la calma, llama a nuestro call center 24/7 al <a href="tel:956100303">9 5610 0303</a>, informa la patente y el modelo del vehículo, y realiza la denuncia ante las autoridades.</p>
+            <p>Mantén la calma, llama a nuestro call center 24/7 al <a href="tel:+56956100303">9 5610 0303</a>, informa la patente y el modelo del vehículo, y realiza la denuncia ante las autoridades.</p>
           </details>
           <details>
             <summary>¿Qué soluciones de seguridad vehicular ofrecen?</summary>
@@ -403,17 +418,13 @@
 
 
         <div id="contact-status" class="contact-status" role="status" tabindex="-1" hidden></div>
-        <form class="contact-form" action="https://formsubmit.co/cobranzastecnimaster@gmail.com" method="POST" aria-describedby="contact-status">
-          <input type="hidden" name="_subject" value="Nueva solicitud desde Tecnimaster Security">
-          <input type="hidden" name="_template" value="table">
-          <input type="hidden" name="_captcha" value="false">
-          <input type="hidden" name="_next" value="https://tecnimastersecurity.com/confirmacion.html">
+        <form class="contact-form" action="/contacto.php" method="POST" aria-describedby="contact-status">
           <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" class="form-honey">
 
           <div class="form-grid">
             <div class="form-field">
               <label for="contact-name">Nombre y apellido <span aria-hidden="true">*</span></label>
-              <input id="contact-name" type="text" name="nombre" autocomplete="name" autocapitalize="words" required minlength="3" maxlength="80" pattern="[A-Za-zÁÉÍÓÚáéíóúÑñ ]{3,80}" title="Ingresa solo letras y espacios, con un minimo de 3 caracteres." aria-describedby="contact-name-help" placeholder="Ej. Juan Perez">
+              <input id="contact-name" type="text" name="nombre" autocomplete="name" autocapitalize="words" required minlength="3" maxlength="80" pattern="(?=.{3,80}$)\p{L}[\p{L}\p{M}]*(?:[ '’\-]\p{L}[\p{L}\p{M}]*)*" title="Usa letras, espacios, guiones o apóstrofes. Mínimo 3 caracteres." aria-describedby="contact-name-help" placeholder="Ej. Juan Pérez">
               <small id="contact-name-help" class="form-field-hint">Escribe tu nombre completo tal como quieres que te contactemos.</small>
             </div>
             <div class="form-field">
@@ -423,8 +434,8 @@
             </div>
             <div class="form-field form-field-wide">
               <label for="contact-phone">Teléfono <span aria-hidden="true">*</span></label>
-              <input id="contact-phone" type="tel" name="telefono" autocomplete="tel" inputmode="tel" required minlength="8" maxlength="18" pattern="[0-9+() -]{8,18}" title="Ingresa un numero valido, por ejemplo +56 9 1234 5678." aria-describedby="contact-phone-help" placeholder="+56 9 1234 5678">
-              <small id="contact-phone-help" class="form-field-hint">Incluye tu codigo de area o prefijo, por ejemplo +56 9.</small>
+              <input id="contact-phone" type="tel" name="telefono" autocomplete="tel" inputmode="tel" required minlength="8" maxlength="18" pattern="(?=(?:[^0-9]*[0-9]){8,15}[^0-9]*$)\+?[0-9\(\) \-]+" title="Ingresa entre 8 y 15 dígitos. Usa + solo al inicio." aria-describedby="contact-phone-help" placeholder="+56 9 1234 5678">
+              <small id="contact-phone-help" class="form-field-hint">Usa entre 8 y 15 dígitos. Ejemplo: +56 9 1234 5678.</small>
             </div>
             <div class="form-field form-field-wide">
               <label for="contact-vehicle">Ingresa tu auto <span aria-hidden="true">*</span></label>
@@ -454,7 +465,7 @@
             <span>Acepto que Tecnimaster Security me contacte para responder esta solicitud. <span aria-hidden="true">*</span></span>
           </label>
           <div class="form-footer">
-            <p class="form-note"><span aria-hidden="true">*</span> Campos obligatorios. También puedes llamarnos al <a href="tel:956100303">9 5610 0303</a>.</p>
+            <p class="form-note"><span aria-hidden="true">*</span> Campos obligatorios. También puedes llamarnos al <a href="tel:+56956100303">9 5610 0303</a>.</p>
             <button class="button button-primary form-submit" type="submit">Enviar solicitud <i class="bi bi-arrow-right"></i></button>
           </div>
         </form>
@@ -473,14 +484,14 @@
             <div class="footer-info">
               <h3>Tecnimaster Security</h3>
               <p>
-                Av Libertador.O'Higgins 4877, 9160000 Estación Central <br>
+                <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Manuel+Antonio+Matta+130%2C+Santiago%2C+Chile" target="_blank" rel="noopener noreferrer">Av. Manuel Antonio Matta 130, Santiago</a> <br>
                 Region Metropolitana, Chile<br><br>
-                <strong>Telefono:</strong> <a href="tel:956100303">956100303</a><br>
+                <strong>Telefono:</strong> <a href="tel:+56956100303">956100303</a><br>
                 <strong>Email:</strong> <a href="mailto:technicianmaster18@gmail.com">technicianmaster18@gmail.com</a><br>
                 <strong>RUT:</strong> 77.251.228-7
               </p>
               <div class="social-links mt-3">
-                <a href="https://wa.link/cd0kfq." class="twitter" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp de Tecnimaster"><i class="bx bxl-whatsapp"></i></a>
+                <a href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." class="twitter" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp de Tecnimaster"><i class="bx bxl-whatsapp"></i></a>
                 <a href="https://web.facebook.com/tecnimastersecurit/?_rdc=1&amp;_rdr" class="facebook" target="_blank" rel="noopener noreferrer" aria-label="Facebook de Tecnimaster"><i
                     class="bx bxl-facebook"></i></a>
                 <a href="https://www.instagram.com/tecnimastersecurity/?hl=es" class="instagram" target="_blank" rel="noopener noreferrer" aria-label="Instagram de Tecnimaster"><i
@@ -495,7 +506,8 @@
             <ul>
 
               <li><i class="bx bx-chevron-right"></i> <a href="#inicio">Inicio</a></li>
-              <li><i class="bx bx-chevron-right"></i> <a href="#about">Ayuda</a></li>
+              <li><i class="bx bx-chevron-right"></i> <a href="#about">Ubicación</a></li>
+              <li><i class="bx bx-chevron-right"></i> <a href="#faq">Ayuda</a></li>
               <li><i class="bx bx-chevron-right"></i> <a href="#features">Equipos</a></li>
               <li><i class="bx bx-chevron-right"></i> <a href="#team">Equipo</a></li>
               <li><i class="bx bx-chevron-right"></i> <a href="#contact">Contacto</a></li>
@@ -534,12 +546,12 @@
   <div id="preloader"></div>
 
 <!-- Botón flotante SOS -->
-<a href="tel:956100303" class="phone d-block d-sm-block">
+<a href="tel:+56956100303" class="phone d-block d-sm-block">
   SOS
 </a>
 
 <!-- Botón flotante WhatsApp -->
-<a href="https://wa.link/cd0kfq." class="whatsapp d-block d-sm-block d-md-none" target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp">
+<a href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." class="whatsapp d-block d-sm-block d-md-none" target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp">
   <i class="bx bxl-whatsapp whatsapp-icon"></i>
 </a>
 
@@ -549,67 +561,8 @@
   <script src="assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 
   <!-- Template Main JS File -->
-  <script src="assets/js/main.js"></script>
-  <script>
-    window.addEventListener('load', () => {
-      const locationSection = document.querySelector('.location-section')
-      const locationVideo = document.getElementById('location-video')
-      let userInteracted = false
-      let isInView = false
+  <script src="assets/js/main.js?v=c60bd02"></script>
 
-      if (!locationSection || !locationVideo || !('IntersectionObserver' in window)) {
-        return
-      }
-
-      locationVideo.volume = 0.25
-      locationVideo.muted = true
-
-      const unlockAudio = () => {
-        userInteracted = true
-        if (isInView && !locationVideo.paused) {
-          locationVideo.volume = 0.25
-          locationVideo.muted = false
-        }
-      }
-
-      window.addEventListener('click', unlockAudio, { once: true, passive: true })
-      window.addEventListener('touchstart', unlockAudio, { once: true, passive: true })
-      window.addEventListener('keydown', unlockAudio, { once: true })
-
-      const tryPlay = () => {
-        const playPromise = locationVideo.play()
-        if (playPromise && typeof playPromise.then === 'function') {
-          playPromise
-            .then(() => {
-              if (userInteracted && isInView) {
-                locationVideo.volume = 0.25
-                locationVideo.muted = false
-              }
-            })
-            .catch(() => {})
-        }
-      }
-
-      const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            isInView = true
-            locationVideo.volume = 0.25
-            locationVideo.muted = true
-            tryPlay()
-          } else {
-            isInView = false
-            locationVideo.muted = true
-            locationVideo.pause()
-          }
-        })
-      }, {
-        threshold: 0.45
-      })
-
-      observer.observe(locationSection)
-    })
-  </script>
 
 </body>
 

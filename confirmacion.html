@@ -25,8 +25,47 @@
   <link href="assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
   <link href="assets/vendor/boxicons/css/boxicons.min.css" rel="stylesheet">
   <link href="assets/vendor/remixicon/remixicon.css" rel="stylesheet">
-  <link href="assets/css/style.css" rel="stylesheet">
-  <link href="assets/css/sections-modern.css" rel="stylesheet">
+  <link href="assets/css/style.css?v=c60bd02" rel="stylesheet">
+  <link href="assets/css/sections-modern.css?v=c60bd02" rel="stylesheet">
+  <style>
+    #header { background:#141416!important }
+    .confirmation-page {padding:116px 0 52px}
+    .confirmation-card {padding:32px 28px}
+    .confirmation-icon {width:66px;height:66px;font-size:2.25rem;margin-bottom:16px}
+    .confirmation-info {margin-top:20px;padding:16px}
+    .confirmation-actions {margin-top:22px}
+    .confirmation-card > p {line-height:1.6}
+    @media(max-width:600px){.confirmation-page{padding:100px 0 32px}.confirmation-card{padding:24px 16px}.confirmation-card h1{font-size:1.8rem}}
+  </style>
+  <style>
+    .quick-contact{display:none}
+    #faq,#contact,#team,#features{scroll-margin-top:88px}
+    @media(max-width:1199.98px){
+      body>a.phone,body>a.whatsapp{display:none!important}
+      #header .quick-contact{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:14px}
+      #header .quick-contact a{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 14px;border-radius:24px;color:#fff;font:700 14px/1 Arial,sans-serif;text-decoration:none}
+      #header .quick-chat{background:#08794c}
+      #header .quick-call{background:#bd2829}
+      #header .quick-contact i{font-size:20px}
+      #header .quick-contact a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+      #header:has(.navbar-mobile) .quick-contact{visibility:hidden}
+    }
+    @media(min-width:992px) and (max-width:1199.98px){
+      #header .quick-contact{order:3;margin:0 0 0 8px}
+      #header .quick-contact .quick-chat{display:none}
+      #header .quick-contact .quick-call{padding:0 10px}
+      #header .navbar{margin-left:auto}
+      #header .navbar>ul>li>a{padding-left:13px}
+    }
+    @media(max-width:420px){
+      #header .quick-contact{gap:6px;margin-right:10px}
+      #header .quick-contact a{padding:0 10px;font-size:12px}
+    }
+    @media(max-width:370px){
+      #header .quick-chat span{display:none}
+      #header .quick-contact .quick-chat{width:44px}
+    }
+  </style>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido principal</a>
@@ -34,14 +73,18 @@
   <header id="header" class="fixed-top">
     <div class="container d-flex align-items-center justify-content-between">
       <a href="index.html" class="logo" aria-label="Tecnimaster Security, inicio"><img src="assets/img/logo-comprimido.png" alt="Tecnimaster Security" class="img-fluid"></a>
+      <div class="quick-contact" role="group" aria-label="Contacto rápido">
+        <a class="quick-chat" href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." target="_blank" rel="noopener noreferrer" aria-label="WhatsApp comercial"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp</span></a>
+        <a class="quick-call" href="tel:+56956100303" aria-label="SOS, llamar al servicio 24/7">SOS</a>
+      </div>
       <nav id="navbar" class="navbar">
         <ul>
           <li><a class="nav-link" href="index.html#inicio">Inicio</a></li>
-          <li><a class="nav-link" href="index.html#about">Ayuda</a></li>
+          <li><a class="nav-link" href="/#faq">Ayuda</a></li>
           <li><a class="nav-link" href="index.html#features">Equipos</a></li>
-          <li><a class="nav-link" href="index.html#team">Team</a></li>
+          <li><a class="nav-link" href="index.html#team">Equipo</a></li>
           <li><a class="nav-link" href="index.html#contact">Contacto</a></li>
-          <li><a class="nav-link getstarted" href="https://wa.link/cd0kfq." target="_blank" rel="noopener noreferrer">WhatsApp<img class="logo_Wh" src="assets/img/whatsapp.png" alt="" aria-hidden="true"></a></li>
+          <li><a class="nav-link getstarted" href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." target="_blank" rel="noopener noreferrer">WhatsApp<img class="logo_Wh" src="assets/img/whatsapp.png" alt="" aria-hidden="true"></a></li>
         </ul>
         <button class="bi bi-list mobile-nav-toggle" type="button" aria-label="Abrir menú de navegación" aria-controls="navbar" aria-expanded="false"></button>
       </nav>
@@ -50,22 +93,22 @@
 
   <main id="main">
     <section class="confirmation-page" aria-labelledby="confirmation-title">
-      <div class="container" data-aos="fade-up">
-        <article class="confirmation-card" data-aos="zoom-in" data-aos-delay="80">
+      <div class="container">
+        <article class="confirmation-card">
           <div class="confirmation-icon" aria-hidden="true">
             <i class="bi bi-check2-circle"></i>
           </div>
-          <h1 id="confirmation-title">¡Solicitud enviada correctamente!</h1>
-          <p>Hemos recibido tu información.<br>Uno de nuestros especialistas la revisará y se pondrá en contacto contigo lo antes posible.</p>
+          <h1 id="confirmation-title">Solicitud enviada</h1>
+          <p>Te contactaremos por el correo o teléfono que indicaste.<br>Esta pantalla confirma el envío al equipo de TecniMaster. No recibirás una copia automática.</p>
 
-          <div class="confirmation-info" data-aos="fade-up" data-aos-delay="140">
-            <h2>Tiempo estimado de respuesta:</h2>
+          <div class="confirmation-info">
+            <h2>Tiempo estimado de respuesta</h2>
             <p>Menos de 24 horas hábiles.</p>
           </div>
 
-          <div class="confirmation-actions" data-aos="fade-up" data-aos-delay="180">
-            <a class="mission-overview-link" href="index.html">Volver al Inicio <i class="bi bi-house-door"></i></a>
-            <a class="button button-primary" href="https://wa.link/cd0kfq." target="_blank" rel="noopener noreferrer">Escribir por WhatsApp <i class="bx bxl-whatsapp"></i></a>
+          <div class="confirmation-actions">
+            <a class="mission-overview-link" href="index.html">Volver al inicio <i class="bi bi-house-door"></i></a>
+            <a class="button button-primary" href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." target="_blank" rel="noopener noreferrer">Escribir por WhatsApp <i class="bx bxl-whatsapp"></i></a>
           </div>
         </article>
       </div>
@@ -80,14 +123,14 @@
             <div class="footer-info">
               <h3>Tecnimaster Security</h3>
               <p>
-                Av Libertador.O'Higgins 4877, 9160000 Estación Central <br>
+                <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Manuel+Antonio+Matta+130%2C+Santiago%2C+Chile" target="_blank" rel="noopener noreferrer">Av. Manuel Antonio Matta 130, Santiago</a> <br>
                 Region Metropolitana, Chile<br><br>
-                <strong>Telefono:</strong> <a href="tel:956100303">956100303</a><br>
+                <strong>Telefono:</strong> <a href="tel:+56956100303">956100303</a><br>
                 <strong>Email:</strong> <a href="mailto:technicianmaster18@gmail.com">technicianmaster18@gmail.com</a><br>
                 <strong>RUT:</strong> 77.251.228-7
               </p>
               <div class="social-links mt-3">
-                <a href="https://wa.link/cd0kfq." class="twitter" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp de Tecnimaster"><i class="bx bxl-whatsapp"></i></a>
+                <a href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." class="twitter" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp de Tecnimaster"><i class="bx bxl-whatsapp"></i></a>
                 <a href="https://web.facebook.com/tecnimastersecurit/?_rdc=1&amp;_rdr" class="facebook" target="_blank" rel="noopener noreferrer" aria-label="Facebook de Tecnimaster"><i class="bx bxl-facebook"></i></a>
                 <a href="https://www.instagram.com/tecnimastersecurity/?hl=es" class="instagram" target="_blank" rel="noopener noreferrer" aria-label="Instagram de Tecnimaster"><i class="bx bxl-instagram"></i></a>
               </div>
@@ -97,7 +140,7 @@
             <h4>Navegación</h4>
             <ul>
               <li><i class="bx bx-chevron-right"></i> <a href="index.html#inicio">Inicio</a></li>
-              <li><i class="bx bx-chevron-right"></i> <a href="index.html#about">Ayuda</a></li>
+              <li><i class="bx bx-chevron-right"></i> <a href="/#faq">Ayuda</a></li>
               <li><i class="bx bx-chevron-right"></i> <a href="index.html#features">Equipos</a></li>
               <li><i class="bx bx-chevron-right"></i> <a href="index.html#team">Equipo</a></li>
               <li><i class="bx bx-chevron-right"></i> <a href="index.html#contact">Contacto</a></li>
@@ -121,15 +164,15 @@
     </div>
   </footer>
 
-  <div id="preloader"></div>
 
-  <a href="tel:956100303" class="phone d-block d-sm-block">SOS</a>
-  <a href="https://wa.link/cd0kfq." class="whatsapp d-block d-sm-block d-md-none" target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp">
+
+  <a href="tel:+56956100303" class="phone d-block d-sm-block">SOS</a>
+  <a href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." class="whatsapp d-block d-sm-block d-md-none" target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp">
     <i class="bx bxl-whatsapp whatsapp-icon"></i>
   </a>
 
   <script src="assets/vendor/aos/aos.js"></script>
   <script src="assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <script src="assets/js/main.js"></script>
+  <script src="assets/js/main.js?v=c60bd02"></script>
 </body>
 </html>

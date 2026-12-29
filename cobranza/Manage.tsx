@@ -1,3 +1,4 @@
+import {ManualReminder} from "./ManualReminder";
 import {fieldNames} from './review-rules.mjs';
 import {inactiveLabel,departureReasons} from './monthly-review.mjs';
 import {Conversation} from './Conversation';
@@ -81,6 +82,7 @@ export function ClientPanel({initialTab,client,data,onMessage,onDemo,onClose,onE
    label={client.lifecycle==='pending_retirement'?'Confirmar baja y guardar detalle':'Guardar detalle en historial'}
    onSave={async v=>{if(await save({action:'departureDetail',data:v}))setEditExit(false)}}/>}
  </section>}
+ {!!client.active&&data.manualWhatsApp&&<ManualReminder key={client.id} bills={bills}/>}
  {!!client.active&&data.waTestEnabled&&<section className="notes" aria-label="Recordatorio de prueba">
    <h3>Recordatorio de prueba</h3>
    {!demoClient && data.waTestRecipient && phoneInfo(client.whatsapp||client.phone).normalized==="+"+data.waTestRecipient ? <button className="primary" onClick={onMessage}>Preparar mensaje</button> : !demoClient?<><p>Para probar el envío desde Cobranzas, usa un cliente de la demo con saldo pendiente.</p>

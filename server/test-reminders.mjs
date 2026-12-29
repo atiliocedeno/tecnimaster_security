@@ -69,10 +69,13 @@ export async function sendReminder(db, config, id, transport=fetch, message, tem
     return result;
   });
   if (!reserved.rows.length) return reminderState(db,id,key);
+  return dispatch(db,config.WHATSAPP_TEST_ACCESS_TOKEN,transport,payload,correlation,id,key);
+}
+export async function dispatch(db,token,transport,payload,correlation,id,key=''){
   let response, result;
   try {
     response = await transport('https://graph.facebook.com/v25.0/'+sender+'/messages',{
-      method:'POST', headers:{Authorization:'Bearer '+config.WHATSAPP_TEST_ACCESS_TOKEN,'Content-Type':'application/json'},
+      method:'POST', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
       body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
     result = await response.json();
   } catch { /* Delivery is uncertain. Only the webhook can confirm it. */ }
