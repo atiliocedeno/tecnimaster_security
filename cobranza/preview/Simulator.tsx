@@ -1,3 +1,4 @@
+import {Dropdown} from '../Dropdown';
 import React,{useState,useEffect,useRef} from 'react';
 import type {Client,Invoice} from '../logic';
 import {reminders,type Entry,type Command,type Draft} from './chat.mjs';
@@ -41,9 +42,9 @@ export default function Simulator({clients,invoices}:{clients:Client[];invoices:
   </div>
   {error&&<p role="alert">{error}</p>}
   {client?<div>
-   <label>Conversación con<select value={client} disabled={busy} onChange={e=>{open(e.target.value);write('')}}>
+   <label>Conversación con<Dropdown value={client} disabled={busy} onChange={e=>{open(e.target.value);write('')}}>
     {contacts.map(id=><option key={id} value={id}>{name(id)}</option>)}
-   </select></label>
+   </Dropdown></label>
    <div className="sim-thread" aria-live="polite">
     {thread.map(h=><article key={h.seq} className={h.state==='Recibido'?'incoming':''}>
      <b>{h.state==='Recibido'?name(client):'TecniMaster · '+h.kind}</b>
@@ -63,8 +64,8 @@ export default function Simulator({clients,invoices}:{clients:Client[];invoices:
    <div className="sim-actions"><button disabled={busy} onClick={reset}>Editar selección</button>
     <button className="primary" disabled={!checked||busy} onClick={()=>void run({type:'confirm',items:drafts,approved:checked})}>Confirmar envío simulado</button></div>
   </div>:<>
-   <div className="sim-grid"><label>Tipo de recordatorio<select value={kind} onChange={e=>{setKind(e.target.value);select([]);search('')}}>
-    <option value="Mora">Mora</option><option value="Mensualidad">Mensualidad por vencer</option><option>Renovación</option></select></label>
+   <div className="sim-grid"><label>Tipo de recordatorio<Dropdown value={kind} onChange={e=>{setKind(e.target.value);select([]);search('')}}>
+    <option value="Mora">Mora</option><option value="Mensualidad">Mensualidad por vencer</option><option>Renovación</option></Dropdown></label>
     <label>Buscar cliente<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Nombre del cliente"/></label>
    </div>
    <p>Solo clientes activos con saldo confirmado. Cada cargo seleccionado genera un aviso.</p>

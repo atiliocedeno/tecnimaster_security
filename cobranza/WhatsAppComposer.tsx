@@ -1,3 +1,4 @@
+import {Dropdown} from './Dropdown';
 import {Conversation} from './Conversation';
 import React,{useState} from 'react';
 import {ChevronDown,MessageCircle} from 'lucide-react';
@@ -28,7 +29,7 @@ export function WhatsAppComposer({clients,invoices,ids,period,onClose,onCorrect,
  return <Modal title={individual?`Enviar mensaje a ${selectedClient.name}`:"Enviar mensajes por WhatsApp"} onClose={onClose}>{!individual&&<p>Periodo: {period} · {recipients.length} destinatarios · {enabled.length} listos · {blocked.length} necesitan corrección.</p>}
  {selectedBill&&<div className="tabs" aria-label="Tipo de mensaje"><button type="button" aria-pressed={messageMode==='monthly'} className={messageMode==='monthly'?'selected':''} onClick={()=>setMessageMode('monthly')}>Recordatorio mensual</button><button type="button" aria-pressed={messageMode==='custom'} className={messageMode==='custom'?'selected':''} onClick={()=>setMessageMode('custom')}>Mensaje personalizado</button></div>}
  {messageMode==='monthly'&&canTemplate&&selectedClient&&selectedBill&&<section className="notes"><h3>Recordatorio de mensualidad por plantilla</h3>
- {selectedBill?<><label>Mensualidad <select value={selectedBill.id} onChange={e=>setCargo(e.target.value)}>{upcoming.map(i=><option key={i.id} value={i.id}>{i.period} · {money(i.amount-i.paid)}</option>)}</select></label>
+ {selectedBill?<><label>Mensualidad <Dropdown value={selectedBill.id} onChange={e=>setCargo(e.target.value)}>{upcoming.map(i=><option key={i.id} value={i.id}>{i.period} · {money(i.amount-i.paid)}</option>)}</Dropdown></label>
  <p>{templateText.replace(/\{\{(\d)\}\}/g,(_,index)=>reminderValues(selectedClient.name,selectedBill)[Number(index)-1])}</p>
  <ReminderTest key={selectedBill.id} id={selectedBill.id} eligible template/></>:<p>Selecciona un período con una mensualidad revisada, con saldo y con vencimiento de hoy en adelante.</p>}</section>}
  {ids===null&&<p className="notes">Alcance: toda la cartera activa con mora del periodo. Se ignoran la búsqueda y los filtros del directorio.</p>}

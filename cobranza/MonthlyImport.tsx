@@ -1,3 +1,4 @@
+import {Dropdown} from './Dropdown';
 import React,{useMemo,useState} from 'react';
 import type {Client} from './logic';
 import {monthlyBook} from './monthly-xlsx.mjs';
@@ -89,8 +90,8 @@ export function MonthlyImport({clients,busy,save}:Props){
     const f=e.target.files?.[0];e.target.value='';if(f)void open(f);
    }}/></label>
    <span className="mi-name">{filename||'Formato .xlsx · Hasta 12 MB'}</span>
-   {book&&<label>Hoja<select value={period} disabled={locked||confirming} onChange={e=>{reset();setPeriod(e.target.value);}}>
-     {book.sheets.map((s:{period:string;label:string})=><option key={s.period} value={s.period}>{s.label}</option>)}</select></label>}
+   {book&&<label>Hoja<Dropdown value={period} disabled={locked||confirming} onChange={e=>{reset();setPeriod(e.target.value);}}>
+     {book.sheets.map((s:{period:string;label:string})=><option key={s.period} value={s.period}>{s.label}</option>)}</Dropdown></label>}
    {filename&&<button type="button" disabled={locked||confirming} onClick={discard}>Quitar archivo</button>}
    {!source&&<button type="button" className="primary" disabled={!book||locked} onClick={()=>void validate()}>Validar archivo</button>}
   </div>
@@ -108,7 +109,7 @@ export function MonthlyImport({clients,busy,save}:Props){
      <span><b>{reviewed.filter(r=>r.existing).length}</b> Ya en Cobranza</span>
     </div>
     <div className="mi-tools">
-     <label>Filtrar<select value={filter} onChange={e=>filterBy(e.target.value)}>{groups.map(([key,title,test])=><option key={key} value={key}>{title} ({reviewed.filter(test).length})</option>)}</select></label>
+     <label>Filtrar<Dropdown value={filter} onChange={e=>filterBy(e.target.value)}>{groups.map(([key,title,test])=><option key={key} value={key}>{title} ({reviewed.filter(test).length})</option>)}</Dropdown></label>
      <label>Buscar<input type="search" placeholder="Nombre o fila" value={query} onChange={e=>search(e.target.value)}/></label>
      <span>{visible.length} visibles</span>
     </div>

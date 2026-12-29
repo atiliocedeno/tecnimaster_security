@@ -1,3 +1,4 @@
+import {Dropdown} from './Dropdown';
 import {request as apiRequest} from "./request";
 import React,{useEffect,useState} from 'react';
 import type {Client} from './logic';
@@ -61,10 +62,10 @@ export function MonthlyPending({clients,busy,save}:Props){
    <button type="button" onClick={()=>{reset();setState(ready)}}>{ready} ({rows.filter(r=>!openTasks(r).length).length})</button>
    <div className="mi-tools">
     <label>Buscar<input type="search" placeholder="Cliente, fila o responsable" value={query} onChange={e=>search(e.target.value)}/></label>
-    <label>Estado<select value={state} onChange={e=>{if(e.target.value===ready){setTeam('');filter('')}setState(e.target.value)}}><option value="">Todos</option>
-     {[...stages,'Vencidos',ready].map(v=><option key={v}>{v}</option>)}</select></label>
-    <label>Motivo<select value={issue} onChange={e=>filter(e.target.value)}><option value="">Todos los motivos</option>
-     {Array.from(new Set(rows.flatMap(r=>openTasks(r).map(t=>t.issue)))).sort().map(v=><option key={v} value={v}>{v} ({rows.filter(r=>openTasks(r).some(t=>t.issue===v)).length})</option>)}</select></label>
+    <label>Estado<Dropdown value={state} onChange={e=>{if(e.target.value===ready){setTeam('');filter('')}setState(e.target.value)}}><option value="">Todos</option>
+     {[...stages,'Vencidos',ready].map(v=><option key={v}>{v}</option>)}</Dropdown></label>
+    <label>Motivo<Dropdown value={issue} onChange={e=>filter(e.target.value)}><option value="">Todos los motivos</option>
+     {Array.from(new Set(rows.flatMap(r=>openTasks(r).map(t=>t.issue)))).sort().map(v=><option key={v} value={v}>{v} ({rows.filter(r=>openTasks(r).some(t=>t.issue===v)).length})</option>)}</Dropdown></label>
     <button type="button" onClick={reset}>Limpiar filtros</button>
     <button type="button" disabled={busy||loading} onClick={()=>reload(n=>n+1)}>Actualizar pendientes</button>
    </div>
@@ -140,9 +141,9 @@ function Resolution({focus,switchTo,row,rows,clients,busy,save,close,done}:Props
   <small>Expediente {row.id}</small>
   {!!openTasks(row).length&&<p role="status">Quedan {openTasks(row).length} observaciones pendientes. El cierre está bloqueado.</p>}
   <details><summary>Agregar observación</summary>
-   <div className="mi-tools"><label>Nuevo motivo<select value={extra} onChange={e=>setExtra(e.target.value)}>
+   <div className="mi-tools"><label>Nuevo motivo<Dropdown value={extra} onChange={e=>setExtra(e.target.value)}>
     <option value="">Elige el motivo</option>{issueNames.filter(i=>!row.issues.includes(i)).map(i=><option key={i}>{i}</option>)}
-   </select></label>
+   </Dropdown></label>
    <label>Fundamento sin datos sensibles<input value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/></label>
    <button disabled={busy||!extra||note.trim().length<3} type="button" onClick={async()=>{
     if(!window.confirm('Se agregará la observación y volverás a la lista. Se descartarán otras ediciones sin guardar. ¿Continuar?'))return;
@@ -169,12 +170,12 @@ function Resolution({focus,switchTo,row,rows,clients,busy,save,close,done}:Props
   {last?.draft&&!active?.complete&&<p>Borrador recuperado. Verifica el resultado antes de resolver.</p>}
   <small>El responsable se indica manualmente. El historial también conserva la cuenta que registra la gestión.</small>
   <div className="mi-tools">
-   <label>Área<select value={team} onChange={e=>setTeam(e.target.value)}>{teams.map(t=><option key={t}>{t}</option>)}</select></label>
+   <label>Área<Dropdown value={team} onChange={e=>setTeam(e.target.value)}>{teams.map(t=><option key={t}>{t}</option>)}</Dropdown></label>
    <label>Responsable<input maxLength={100} placeholder="Nombre del revisor (obligatorio)" value={owner} onChange={e=>setOwner(e.target.value)}/></label>
   </div>
   <label>Fundamento o referencia del comprobante<textarea rows={3} maxLength={2000} value={reason} onChange={e=>explain(e.target.value)}/></label>
   {!closing&&<details open={active?.complete}><summary>{active?.complete?'Reabrir observación':'Asignar, derivar o marcar falta de respaldo sin cerrar'}</summary>
-   <div className="mi-tools"><label>Estado de gestión<select value={status} onChange={e=>setStatus(e.target.value)}>{stages.slice(1).map(t=><option key={t}>{t}</option>)}</select></label>
+   <div className="mi-tools"><label>Estado de gestión<Dropdown value={status} onChange={e=>setStatus(e.target.value)}>{stages.slice(1).map(t=><option key={t}>{t}</option>)}</Dropdown></label>
     <label>Próxima revisión<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label></div>
    {(!owner.trim()||reason.trim().length<3)&&<p>Completa el responsable y el fundamento para guardar.</p>}
    <small>Se guarda la gestión y el formulario como borrador para que el siguiente responsable pueda continuar. No se envían solicitudes.</small>
@@ -184,20 +185,20 @@ function Resolution({focus,switchTo,row,rows,clients,busy,save,close,done}:Props
   <h4>Regularizar el registro</h4>
   <p>Documenta la revisión comercial. Los importes son referencias del historial. No se registran pagos, deudas ni envíos.</p>
   {findings.map((f,i)=>{if(f.issue!==focus)return null;const plan=issuePlan(f.issue);return <article key={f.issue}>
-   <label>{f.issue}<select value={f.option} onChange={e=>update(i,{...f,option:e.target.value,values:{}})}>
-    <option value="">Selecciona el resultado</option>{plan.options.map(v=><option key={v}>{v}</option>)}</select></label>
+   <label>{f.issue}<Dropdown value={f.option} onChange={e=>update(i,{...f,option:e.target.value,values:{}})}>
+    <option value="">Selecciona el resultado</option>{plan.options.map(v=><option key={v}>{v}</option>)}</Dropdown></label>
    {f.option&&<div className="mi-tools">{requiredFields(f.issue,f.option).map(key=><label key={key}>{fieldNames[key]}
     <input type={['start','end'].includes(key)?'month':'number'} min={['start','end'].includes(key)?undefined:0}
       value={f.values[key]??''} onChange={e=>update(i,{...f,values:{...f.values,[key]:e.target.value}})}/></label>)}</div>}
    {f.option&&invalid[i]&&<small>{invalid[i]}</small>}
   </article>})}
   {needsCard&&<fieldset disabled={!!pinned}><legend>{pinned?'Ficha verificada. Para cambiarla, reabre la observación correspondiente.':'Ficha del cliente'}</legend>
-  <label>Decisión<select aria-label="Decisión" value={mode} onChange={e=>change(e.target.value)}>
+  <label>Decisión<Dropdown aria-label="Decisión" value={mode} onChange={e=>change(e.target.value)}>
    <option value="">Selecciona una acción</option><option value="link">Vincular a ficha existente</option>
    <option value="create">Crear ficha {kind?inactiveLabel(kind):'activa'} sin cargos</option>
-  </select></label>
-  {mode==='link'&&<label>Ficha existente<select aria-label="Ficha existente" value={clientId} onChange={e=>pick(e.target.value)}>
-   <option value="">Verifica el cliente</option>{clients.map(c=><option value={c.id} key={c.id}>{c.name} · {c.phone||c.legacy_ref||c.id} · {c.active?'Activo':inactiveLabel(c.lifecycle)}</option>)}</select>
+  </Dropdown></label>
+  {mode==='link'&&<label>Ficha existente<Dropdown aria-label="Ficha existente" value={clientId} onChange={e=>pick(e.target.value)}>
+   <option value="">Verifica el cliente</option>{clients.map(c=><option value={c.id} key={c.id}>{c.name} · {c.phone||c.legacy_ref||c.id} · {c.active?'Activo':inactiveLabel(c.lifecycle)}</option>)}</Dropdown>
    <small>La vinculación conserva los datos y el estado actual de la ficha.</small></label>}
   {mode==='create'&&<div className="mi-tools">
    <label>Nombre<input value={name} onChange={e=>setName(e.target.value)}/></label>
