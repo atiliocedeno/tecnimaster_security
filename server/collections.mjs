@@ -1,3 +1,6 @@
+import {monthlyFinance} from './monthly-finance.mjs';
+import {teams,stages,checkFinding,issuePlan,taskFor,needsDecision,sameDecision} from '../cobranza/review-rules.mjs';
+import {reviewMonthly,clientIndex,cleanName,inactiveKind,departureReasons} from '../cobranza/monthly-review.mjs';
 import {CLIENT_STATUSES} from '../cobranza/client-status.mjs';
 import {advancePlan} from '../cobranza/advance.mjs';
 import {z} from 'zod';
@@ -29,18 +32,26 @@ export async function collectionsData(db,{scope="full",clientId=""}={}){
   detail?db.query('SELECT * FROM invoices WHERE "clientId"=$1 ORDER BY period DESC',[clientId]):db.query('SELECT * FROM invoices ORDER BY period DESC'),
   overview||scope==='payments'?empty:detail?db.query('SELECT * FROM vehicles WHERE client_id=$1 ORDER BY label',[clientId]):db.query('SELECT * FROM vehicles ORDER BY label'),
   overview?empty:detail?db.query('SELECT p.*,a.report_id AS reported_payment_id FROM payments p LEFT JOIN reported_payment_allocations a ON a.payment_id=p.id JOIN invoices i ON i.id=p.invoice_id WHERE i."clientId"=$1 ORDER BY p.paid_on DESC,p.created_at DESC',[clientId]):db.query('SELECT p.*,a.report_id AS reported_payment_id FROM payments p LEFT JOIN reported_payment_allocations a ON a.payment_id=p.id ORDER BY p.paid_on DESC,p.created_at DESC'),
-  detail?db.query('SELECT * FROM customer_events WHERE client_id=$1 ORDER BY created_at DESC',[clientId]):overview||scope==='payments'?db.query("SELECT id,client_id,type,event_date,reason,actor,created_at,CASE WHEN type='advance_payment' THEN jsonb_build_object('allocations',payload->'allocations') ELSE '{}'::jsonb END AS payload FROM customer_events WHERE type IN ('advance_payment','retired') ORDER BY created_at DESC"):db.query('SELECT * FROM customer_events ORDER BY created_at DESC'),db.query('SELECT * FROM collection_settings WHERE id=$1',['default']),db.query('SELECT id FROM imports')]);
+  detail?db.query('SELECT * FROM customer_events WHERE client_id=$1 ORDER BY created_at DESC',[clientId]):overview||scope==='payments'?db.query("SELECT id,client_id,type,event_date,reason,actor,created_at,CASE WHEN type='departure_detail' THEN jsonb_build_object('category',payload->'category','departureDate',payload->'departureDate') WHEN type='advance_payment' THEN jsonb_build_object('allocations',payload->'allocations') ELSE '{}'::jsonb END AS payload FROM customer_events WHERE type IN ('advance_payment','retired','departure_detail') ORDER BY created_at DESC"):db.query('SELECT * FROM customer_events ORDER BY created_at DESC'),db.query('SELECT * FROM collection_settings WHERE id=$1',['default']),db.query('SELECT id FROM imports')]);
  const contactWarnings=[];
  const phones=new Map(clients.rows.map(c=>[c.id,phoneInfo(c.whatsapp||c.phone)]));
  for(const c of clients.rows){const p=phones.get(c.id);if(p.issue)contactWarnings.push({clientId:c.id,message:p.issue});
   for(const other of clients.rows){if(c.id>=other.id)continue;const q=phones.get(other.id);if((p.valid&&q.normalized===p.normalized)||(c.email&&c.email.toLowerCase()===other.email.toLowerCase()))contactWarnings.push({clientId:c.id,otherId:other.id,message:'Contacto compartido con otro cliente; revisar, no fusionar automáticamente'});}
  }
- return {clients:detail?clients.rows.filter(c=>c.id===clientId):clients.rows,invoices:overview?invoices.rows.map(({lines,...i})=>i):invoices.rows,vehicles:vehicles.rows,payments:payments.rows,events:events.rows,settings:settings.rows[0],contactWarnings,imported:imports.rows.length>0,sourceCount:267};
+ return {clients:detail?clients.rows.filter(c=>c.id===clientId):clients.rows,invoices:overview?invoices.rows.map(({lines,...i})=>lines?.[0]?.exonerated?{...i,exonerated:true}:i):invoices.rows,vehicles:vehicles.rows,payments:payments.rows,events:events.rows,settings:settings.rows[0],contactWarnings,imported:imports.rows.length>0,sourceCount:267};
 }
 
-export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={}){
+export async function collectionMutation(db,b,actor,{testImportsEnabled=false,monthlyEnabled=testImportsEnabled}={}){
  return transaction(db,async tx=>{
   if(b.action==='deleteClient'||b.action==='deleteInvoice')throw new DomainError('No se permite eliminar historia. Usa Retirar cliente o Anular cargo.',409);
+  if(['monthlyFinancePreview','monthlyFinanceApply'].includes(b.action)){
+   ensure(monthlyEnabled,'Regularización deshabilitada',403);
+   return monthlyFinance(tx,b,actor,{ensure,event,lockedClient});
+  }
+  if(['monthlyContacts','monthlyArchive','monthlyResolve','monthlyFollowUp'].includes(b.action)){
+   ensure(monthlyEnabled,'Importaciones mensuales deshabilitadas',403);
+   return saveMonthly(tx,b,actor);
+  }
   if(b.action==='client'){
    const input=clientInput.parse(b.data),old=await one(tx,'SELECT * FROM clients WHERE id=$1 FOR UPDATE',[input.id]);
    if(old){ensure(input.version===old.version,'El cliente cambió. Recarga antes de guardar.',409);ensure(input.active===old.active,'Usa Retirar o Reactivar para cambiar el estado.',409)}
@@ -68,6 +79,18 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={
     await tx.query('UPDATE vehicles SET label=$2,plate=$3,price=$4,tax_mode=$5,status=$6,version=version+1 WHERE id=$1',[v.id,v.label,v.plate,v.price,v.tax_mode,v.status]);
    }else await tx.query('INSERT INTO vehicles(id,client_id,label,plate,price,tax_mode,status) VALUES($1,$2,$3,$4,$5,$6,$7)',[v.id,v.client_id,v.label,v.plate,v.price,v.tax_mode,v.status]);
    await event(tx,c.id,'vehicle_updated',v.reason,{before:old||null,after:v},actor,v.event_date);return;
+  }
+  if(b.action==='departureDetail'){
+   const d=z.object({clientId:id,version,date:z.union([pastDate,z.literal('')]).optional(),
+    category:z.string().refine(v=>departureReasons.includes(v),'Selecciona un motivo'),
+    reason,improvement:z.string().trim().max(2000).default('')}).parse(b.data);
+   const c=await lockedClient(tx,d.clientId);
+   ensure(c.version===d.version&&!c.active,'La ficha cambió o está activa. Actualiza antes de guardar.',409);
+   const confirmed=c.lifecycle==='pending_retirement';
+   await event(tx,c.id,'departure_detail',d.reason,{category:d.category,departureDate:d.date||null,
+     improvement:d.improvement,previousLifecycle:c.lifecycle,confirmed},actor);
+   await tx.query('UPDATE clients SET lifecycle=$2,version=version+1 WHERE id=$1',[c.id,confirmed?'retired':c.lifecycle]);
+   return;
   }
   if(b.action==='retire'||b.action==='reactivate'){
    const d=z.object({clientId:id,date:pastDate,reason,notes:z.string().max(3000).default(''),version}).parse(b.data);
@@ -206,4 +229,155 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={
   }
   throw new DomainError('Acción no válida');
  });
+}
+
+const sourceFields={
+ line:z.number().int().min(2).max(1048576),name:z.string().trim().min(1).max(500),
+ phone:z.string().max(500),cars:z.string().max(500),status:z.string().max(250),
+ note:z.string().max(5000).optional(),amount:z.number().int().nullable(),total:z.number().int().nullable(),
+ originalAmount:z.string().max(500).optional(),originalTotal:z.string().max(500).optional(),
+ vat:z.string().max(500).optional(),renewal:z.string().max(500).optional()
+};
+const sourceRow=z.object({...sourceFields,issues:z.array(z.string().max(200)).max(25).default([])}).strict();
+
+async function createMonthlyClient(tx,r,ref){
+ const client=randomUUID(),inactive=inactiveKind(r.status);
+ const status=inactive==='retired'?'ELIMINADO':inactive==='suspended'?'DESACTIVADO':'SIN ESTADO';
+ const phone=phoneInfo(r.phone).normalized;
+ ensure(cleanName(r.name)&&r.name.trim().length>=2&&r.name.length<=200&&r.cars.length<=80&&
+   (inactive||phone),'Revisa el nombre, teléfono y vehículos antes de crear la ficha.');
+ await tx.query(`INSERT INTO clients(id,name,phone,cars,notes,active,billing_mode,legacy_ref,contact_review,lifecycle,admin_status)
+   VALUES($1,$2,$3,$4,$5,$6,'legacy',$7,true,$8,$9)`,[client,r.name,phone||'',r.cars,r.note||'',inactive?0:1,ref,inactive||'active',status]);
+ return client;
+}
+function evidence(r,period,batch){
+ return {batch,period,sourceRow:r.line,sourceStatus:r.status,contactsOnly:true,sourceNote:r.note||'',
+  sourcePhone:r.phone,sourceCars:r.cars,sourceAmount:r.amount,sourceTotal:r.total,lifecycle:inactiveKind(r.status),original:r};
+}
+const assignment={record:id,version,team:z.enum(teams),owner:z.string().trim().min(1).max(100),reason};
+const draft=z.object({mode:z.enum(['','link','create']),clientId:z.string().max(200),name:z.string().max(2000),
+ phone:z.string().max(2000),cars:z.string().max(2000),findings:z.array(z.lazy(()=>finding)).max(50)}).strict();
+const finding=z.object({issue:z.string().min(1).max(200),option:z.string().max(120),
+ values:z.object({fee:z.string(),paid:z.string(),balance:z.string(),applied:z.string(),start:z.string(),end:z.string()}).partial().strict()}).strict();
+async function lockRecord(tx,input){
+ const saved=await one(tx,'SELECT * FROM monthly_records WHERE id=$1 FOR UPDATE',[input.record]);
+ ensure(saved&&!saved.client_id,'Registro ya resuelto o inexistente. Actualiza la lista.',409);
+ ensure(saved.review_version===input.version,'Otro usuario cambió el caso. Actualiza los pendientes antes de continuar.',409);
+ saved.history=(await tx.query('SELECT detail FROM monthly_review_log WHERE record_id=$1 ORDER BY revision DESC',[saved.id])).rows;
+ return saved;
+}
+async function logReview(tx,input,actor,detail){
+ await tx.query('INSERT INTO monthly_review_log(record_id,revision,actor,detail) VALUES($1,$2,$3,$4::jsonb)',
+  [input.record,input.version+1,actor,JSON.stringify(detail)]);
+ await tx.query('UPDATE monthly_records SET review_version=review_version+1 WHERE id=$1',[input.record]);
+}
+async function saveMonthly(tx,b,actor){
+ if(b.action==='monthlyFollowUp'){
+  const input=z.object({...assignment,issue:z.string(),draft,stage:z.enum([...stages.slice(1),'Resuelta']),due:z.union([date,z.literal('')])}).strict().parse(b.data);
+  const saved=await lockRecord(tx,input);
+  if(input.draft)ensure(input.draft.findings.length===saved.issues.length&&input.draft.findings.every((f,i)=>
+    f.issue===saved.issues[i]&&(!f.option||issuePlan(f.issue).options.includes(f.option))),'El borrador no corresponde a estas observaciones.');
+  const idx=saved.issues.indexOf(input.issue);
+  ensure(idx>=0,'La observación no pertenece a este expediente.');
+  if(input.stage==='Resuelta'){
+   const d=input.draft,item=d.findings[idx];
+   const error=checkFinding(input.issue,item,d.mode);
+   ensure(!error,error);
+   if(needsDecision(input.issue)){
+    if(d.mode==='link'){
+     const target=await one(tx,'SELECT phone,whatsapp FROM clients WHERE id=$1',[d.clientId]);
+     ensure(target,'Selecciona una ficha vigente.');
+     if(issuePlan(input.issue).code==='contact')ensure(phoneInfo(target.whatsapp||target.phone).valid,'Verifica el teléfono de la ficha.');
+    }else ensure(d.mode==='create'&&cleanName(d.name)&&d.name.trim().length>=2&&
+     (phoneInfo(d.phone).valid||(!d.phone&&inactiveKind(saved.original.status)&&issuePlan(input.issue).code!=='contact')),'Verifica nombre y teléfono.');
+   }
+   for(const other of saved.issues){
+    const prior=taskFor(saved,other);
+    if(other===input.issue||!prior.complete)continue;
+    const prev=prior.detail.draft;
+    if(needsDecision(other)&&needsDecision(input.issue))ensure(sameDecision(d,prev),'La ficha difiere de la ya verificada. Reabre la observación anterior.');
+    const fee=prev.findings.find(f=>f.issue===other).values.fee;
+    if(fee!==undefined&&item.values.fee!==undefined)ensure(Number(fee)===Number(item.values.fee),'Los montos mensuales confirmados deben coincidir.');
+   }
+  }
+  await logReview(tx,input,actor,input);
+  return;
+ }
+ await tx.query('LOCK TABLE imports IN EXCLUSIVE MODE');
+ await tx.query('LOCK TABLE clients IN SHARE ROW EXCLUSIVE MODE');
+ const current=(await tx.query('SELECT id,name,phone,whatsapp,legacy_ref FROM clients')).rows;
+ const {names,phones}=clientIndex(current),refs=new Set(current.map(c=>c.legacy_ref));
+ if(b.action==='monthlyResolve'){
+  const input=z.object({...assignment,approved:z.literal(true),
+   findings:z.array(finding).min(1).max(50),decision:z.discriminatedUnion('mode',[
+   z.object({mode:z.literal('link'),clientId:id}).strict(),
+   z.object({mode:z.literal('create'),name:z.string().trim().min(2).max(200),phone:z.string().trim().max(100),cars:z.string().max(80)}).strict()
+  ])}).strict().parse(b.data);
+  const saved=await lockRecord(tx,input);
+  const d=input.decision,r=saved.original;
+  ensure(input.findings.length===saved.issues.length,'Resuelve todas las observaciones antes de cerrar.');
+  for(const issue of saved.issues){
+   const item=input.findings.find(v=>v.issue===issue);
+   const error=checkFinding(issue,item,d.mode);
+   ensure(!error,issue+' · '+error);
+   const task=taskFor(saved,issue);
+   ensure(task.complete,'Debes resolver cada observación antes de cerrar.');
+   const draft=task.detail.draft;
+   const prior=draft.findings.find(f=>f.issue===issue);
+   ensure(item.option===prior.option&&Object.keys(item.values).length===Object.keys(prior.values).length&&
+    Object.keys(item.values).every(k=>item.values[k]===prior.values[k]),'El resultado cambió. Reabre la observación.');
+   if(needsDecision(issue))ensure(sameDecision(d,draft),'La ficha cambió. Reabre la observación de identidad o contacto.');
+  }
+  ensure(new Set(input.findings.filter(f=>f.values.fee!==undefined).map(f=>Number(f.values.fee))).size<=1,'Los montos mensuales confirmados deben coincidir.');
+  const hasContact=saved.issues.some(v=>issuePlan(v).code==='contact');
+  let client;
+  if(d.mode==='link'){
+   ensure(current.some(c=>c.id===d.clientId),'La ficha seleccionada ya no existe.',409);
+   const target=current.find(c=>c.id===d.clientId);
+   if(hasContact)ensure(phoneInfo(target.whatsapp||target.phone).valid,'Corrige primero el teléfono de la ficha existente.');
+   client=d.clientId;
+  }else{
+   const phone=phoneInfo(d.phone).normalized,ref='xlsx-'+saved.period+'-'+r.line;
+   ensure(!names.has(cleanName(d.name))&&(!phone||!phones.has(phone))&&!refs.has(ref),'Ya existe una ficha coincidente. Revisa la identidad antes de vincular.',409);
+   ensure((!hasContact&&!d.phone)||phone,'Corrige el teléfono antes de continuar.');
+   client=await createMonthlyClient(tx,{...r,...d},ref);
+  }
+  await tx.query('UPDATE monthly_records SET client_id=$1,resolved_at=now() WHERE id=$2',[client,saved.id]);
+  const review={team:input.team,owner:input.owner,stage:'Resuelto',findings:input.findings,reason:input.reason,decision:d.mode};
+  await logReview(tx,input,actor,review);
+  const log=await tx.query('SELECT actor,created_at,detail FROM monthly_review_log WHERE record_id=$1 ORDER BY revision',[saved.id]);
+  await event(tx,client,'imported',input.reason,{...evidence(r,saved.period,saved.id),decision:d.mode,
+   issues:saved.issues,review,reviewHistory:log.rows},actor);
+  return;
+ }
+ const archive=b.action==='monthlyArchive';
+ const {period,rows}=z.object({approved:z.literal(true),period:month,rows:z.array(sourceRow).min(1).max(3000)}).strict().parse(b.data);
+ ensure(new Set(rows.map(r=>r.line)).size===rows.length,'Hay números de fila repetidos en la carga.');
+ const existing=await tx.query('SELECT source_row,original FROM monthly_records WHERE period=$1',[period]);
+ const saved=new Map(existing.rows.map(r=>[r.source_row,r.original]));
+ const batch=randomUUID();
+ const checks=reviewMonthly(rows,[],current).reviewed;
+ let added=0;
+ for(const [i,item] of rows.entries()){
+  const {issues,...r}=item,ref='xlsx-'+period+'-'+r.line;
+  const prior=saved.get(r.line);
+  if(prior){
+   ensure(archive,'Coincidencia en fila '+r.line+'.',409);
+   ensure(JSON.stringify(Object.entries(prior).sort())===JSON.stringify(Object.entries(r).sort()),
+    'La fila '+r.line+' ya se guardó con datos diferentes. Revisa el período antes de repetir.',409);
+   continue;
+  }
+  const reasons=new Set([...checks[i].issues,...issues]);
+  if(refs.has(ref))reasons.add('Referencia ya registrada');
+  if(!archive){
+   ensure(!checks[i].duplicate&&!checks[i].existing&&!refs.has(ref),'Coincidencia en fila '+r.line+'.',409);
+   ensure(!reasons.size,'Fila '+r.line+' pendiente de revisión.');
+  }
+  const client=reasons.size?null:await createMonthlyClient(tx,r,ref);
+  await tx.query(`INSERT INTO monthly_records(id,period,source_row,original,issues,imported_by,client_id)
+    VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7)`,[randomUUID(),period,r.line,JSON.stringify(r),JSON.stringify([...reasons]),actor,client]);
+  if(client)await event(tx,client,'imported',inactiveKind(r.status)?'Ficha inactiva desde Excel · '+r.status:'Alta desde Excel sin movimientos ni autorización de envíos',evidence(r,period,batch),actor);
+  added++;
+ }
+ if(added)await tx.query('INSERT INTO imports(id) VALUES($1)',['xlsx-'+batch]);
 }

@@ -1,0 +1,10 @@
+import type {Client} from './logic';
+import type {SourceRow} from './monthly-xlsx.mjs';
+type Inactive='pending_retirement'|'suspended'|'retired'|null;
+type Normal=SourceRow&{number:string;state:string;key:string};
+type Reviewed=Normal&{issues:string[];inactive:Inactive;existing:boolean;identity:boolean;contact:boolean;duplicate:boolean;reconcile:boolean;eligible:boolean;prior?:Normal};
+export function cleanName(value:unknown):string;
+export function inactiveKind(status:string):Inactive;
+export function inactiveLabel(kind:unknown):string;
+export const departureReasons:string[];
+export function reviewMonthly(current:SourceRow[],previous:SourceRow[],clients:Client[]):{reviewed:Reviewed[];absent:Normal[]};

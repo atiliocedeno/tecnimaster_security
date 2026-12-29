@@ -3,7 +3,7 @@ import {Client,Data,Invoice,money,today} from './logic';
 import {monthlyCell} from './monthly.mjs';
 import {advanceCoverage} from './advance.mjs';
 const monthNames=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-const tones:Record<string,string>={'Pagado':'paid','Adelantado':'advance','En mora':'late','Pendiente':'pending','Pago parcial':'pending','Por revisar':'review','Sin cargo':'empty'};
+const tones:Record<string,string>={'Exonerado':'advance','Pagado':'paid','Adelantado':'advance','En mora':'late','Pendiente':'pending','Pago parcial':'pending','Por revisar':'review','Sin cargo':'empty'};
 export function MonthlyView({data,client,onInvoice,onDetail}:{data:Data;client?:Client;onInvoice:(i:Invoice)=>void;onDetail?:(c:Client)=>void}){
  const [year,setYear]=useState(today().slice(0,4)),[month,setMonth]=useState('Todos'),[search,setSearch]=useState(''),[state,setState]=useState('Todos'),[page,setPage]=useState(1),[life,setLife]=useState('Todos');
  const date=today();
