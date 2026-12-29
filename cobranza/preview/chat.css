@@ -1,0 +1,20 @@
+.wa-demo{max-width:940px;margin:auto}
+.wa-demo p{line-height:1.5;overflow-wrap:anywhere}
+.wa-demo label{display:grid;gap:8px;font-weight:600;font-size:14px;margin:14px 0;min-width:0}
+.wa-demo :is(select,input:not([type=checkbox]),textarea){width:100%;min-height:44px;box-sizing:border-box}
+.wa-demo .sim-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.wa-demo .sim-actions:empty{display:none}
+.wa-demo button[aria-pressed=true]{color:var(--tm-red);background:var(--tm-tint);border-color:var(--tm-red)}
+.sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.wa-demo .sim-check{display:flex;align-items:center;gap:12px;cursor:pointer}
+.wa-demo input[type=checkbox]{height:18px;width:18px;flex:none;accent-color:var(--tm-red)}
+.sim-list{max-height:42vh;overflow:auto;border:1px solid var(--tm-border);border-radius:10px}
+.sim-list .sim-check{padding:16px;margin:0;border-bottom:1px solid var(--tm-border)}
+.sim-list .sim-check:has(:checked){background:var(--tm-tint)}
+.sim-list b{margin-left:auto}
+.wa-demo article{background:#f6f7f8;border-radius:12px;padding:16px;margin:12px 0;font-size:14px;white-space:pre-wrap}
+.sim-thread{background:#edeae4;padding:12px;border-radius:12px}
+.sim-thread article{background:#dbf5df;max-width:75%;margin-left:auto}
+.sim-thread .incoming{background:white;margin-left:0}
+.sim-thread button{padding:8px;font-size:13px}
+@media(max-width:650px){.sim-grid{grid-template-columns:100%;gap:0}.sim-thread article{max-width:95%}.sim-list .sim-check{padding:10px;gap:6px;overflow-wrap:anywhere}}

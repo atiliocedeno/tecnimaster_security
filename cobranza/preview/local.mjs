@@ -1,3 +1,4 @@
+import {chat} from './chat.mjs';
 import {PGlite} from '@electric-sql/pglite';
 import schema from '../../server/schema.sql?raw';
 import collections from '../../server/migrations/001_collections.sql?raw';
@@ -65,4 +66,9 @@ export async function localRequest(url,init={}){
   return e instanceof DomainError?respond({error:e.message},e.status):
    respond({error:e.code==='23505'?'Registro duplicado. Revisa la referencia.':'Revisa los campos de la simulación.'},400);
  }
+}
+export async function simulateChat(command){
+ const entries=await chat(db,command);
+ if(command.type!=="list")await db.syncToFs();
+ return entries;
 }
