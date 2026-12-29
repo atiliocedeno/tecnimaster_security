@@ -41,15 +41,15 @@ export async function collectionsData(db,{scope="full",clientId=""}={}){
  return {clients:detail?clients.rows.filter(c=>c.id===clientId):clients.rows,invoices:overview?invoices.rows.map(({lines,...i})=>lines?.[0]?.exonerated?{...i,exonerated:true}:i):invoices.rows,vehicles:vehicles.rows,payments:payments.rows,events:events.rows,settings:settings.rows[0],contactWarnings,imported:imports.rows.length>0,sourceCount:267};
 }
 
-export async function collectionMutation(db,b,actor,{testImportsEnabled=false}={}){
+export async function collectionMutation(db,b,actor,{testImportsEnabled=false,monthlyEnabled=testImportsEnabled}={}){
  return transaction(db,async tx=>{
   if(b.action==='deleteClient'||b.action==='deleteInvoice')throw new DomainError('No se permite eliminar historia. Usa Retirar cliente o Anular cargo.',409);
   if(['monthlyFinancePreview','monthlyFinanceApply'].includes(b.action)){
-   ensure(testImportsEnabled,'Regularización deshabilitada',403);
+   ensure(monthlyEnabled,'Regularización deshabilitada',403);
    return monthlyFinance(tx,b,actor,{ensure,event,lockedClient});
   }
   if(['monthlyContacts','monthlyArchive','monthlyResolve','monthlyFollowUp'].includes(b.action)){
-   ensure(testImportsEnabled,'Importaciones de prueba deshabilitadas',403);
+   ensure(monthlyEnabled,'Importaciones mensuales deshabilitadas',403);
    return saveMonthly(tx,b,actor);
   }
   if(b.action==='client'){

@@ -91,8 +91,8 @@ function Resolution({focus,switchTo,row,rows,clients,busy,save,close,done}:Props
  },[dirty]);
  const r=row.original,closing=!focus,active=focus?taskFor(row,focus):null,last=active?.detail;
  const tasks=row.issues.map(i=>taskFor(row,i));
- const pinned=tasks.find(t=>t.complete&&needsDecision(t.issue)&&t.issue!==focus)?.detail.draft;
- const draft=pinned||last?.draft||row.history.find(h=>!h.detail.issue)?.detail.draft;
+ const pinned=tasks.find(t=>t.complete&&needsDecision(t.issue)&&t.issue!==focus)?.detail?.draft;
+ const draft=pinned||last?.draft||row.history.find(h=>!h.detail.issue)?.detail?.draft;
  const [team,setTeam]=useState(active?.team||row.history[0]?.detail.team||teams[0]),[owner,setOwner]=useState(last?.owner||''),[due,setDue]=useState(last?.due||'');
  const [status,setStatus]=useState(active?.complete?'En revisión':last?.stage||'En revisión'),[reason,explain]=useState('');
  const [mode,change]=useState(draft?.mode||''),[clientId,pick]=useState(draft?.clientId||'');
