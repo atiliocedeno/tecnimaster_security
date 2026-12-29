@@ -16,7 +16,7 @@ if(import.meta.env.COBRANZA_PREVIEW){
  import('./preview/local.mjs').then(async ({start})=>{
    await start();
    root.render(<><div className="preview-label">AMBIENTE DE PRUEBAS — NO CORRESPONDE A PRODUCCIÓN
-    <small>Simulación local · Solo datos ficticios · Cambios guardados en este navegador. Sin envíos ni comprobantes.</small>
+    <small>Simulación local · Solo datos ficticios · Cambios guardados en este navegador. Sin envíos. Usa solo comprobantes ficticios.</small>
    </div><Suspense fallback={<p>Cargando…</p>}><App/></Suspense></>);
  }).catch(()=>root.render(<p role="alert">No se pudo abrir la simulación local. Usa una sola pestaña y habilita IndexedDB. No se conectó al servidor.</p>));
 }else root.render(<Gate/>);

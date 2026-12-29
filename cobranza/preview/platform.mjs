@@ -1,10 +1,10 @@
-// Only imported by the local simulation. Evidence uploads are disabled.
+// Only imported by the local simulation.
 export const randomUUID=()=>crypto.randomUUID();
 export function createHash(algorithm){
  if(algorithm!=='sha256')throw Error('Algoritmo no disponible');
  return {update(value){return {async digest(format){
-   if(format!=='hex'||typeof value!=='string')throw Error('Solo se admiten planes de conciliación');
-   const data=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+   if(format!=='hex'||(typeof value!=='string'&&!(value instanceof Uint8Array)))throw Error('Datos de simulación inválidos');
+   const data=await crypto.subtle.digest('SHA-256',typeof value==='string'?new TextEncoder().encode(value):value);
    return Array.from(new Uint8Array(data),b=>b.toString(16).padStart(2,'0')).join('');
  }}}};
 }

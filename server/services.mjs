@@ -19,12 +19,18 @@ export async function serviceData(db){
  return {catalog:catalog.rows,appointments:appointments.rows,payments:payments.rows,evidence:evidence.rows,audits:audits.rows,ledger:ledger.rows,invoices:invoices.rows};
 }
 export async function evidenceData(db,key){const row=await one(db,'SELECT name,mime,content FROM payment_evidence WHERE id=$1',[id.parse(key)]);ensure(row,'Archivo no encontrado',404);return row;}
-function evidence(file){
+async function evidence(file){
  const f=z.object({name:short,mime:z.enum(['image/png','image/jpeg','application/pdf']),content:z.string().min(4).max(1000000)}).parse(file);
- ensure(/^[A-Za-z0-9+/]*={0,2}$/.test(f.content),'Archivo codificado incorrectamente');const bytes=Buffer.from(f.content,'base64');ensure(bytes.length>0&&bytes.length<=750000,'Cada evidencia admite hasta 750 KB');
- const valid=f.mime==='application/pdf'?bytes.subarray(0,5).toString()==='%PDF-':f.mime==='image/png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
- ensure(valid,'El contenido no corresponde a un PDF, PNG o JPG válido');return {...f,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
+ ensure(/^[A-Za-z0-9+/]*={0,2}$/.test(f.content)&&f.content.length%4===0,'Archivo codificado incorrectamente');
+ const bytes=Uint8Array.from(atob(f.content),c=>c.charCodeAt(0));
+ ensure(bytes.length>0&&bytes.length<=750000,'Cada evidencia admite hasta 750 KB');
+ const header={'application/pdf':[37,80,68,70,45],'image/png':[137,80,78,71,13,10,26,10],'image/jpeg':[255,216,255]};
+ ensure(header[f.mime].every((n,i)=>bytes[i]===n),'El contenido no corresponde a un PDF, PNG o JPG válido');
+ return {...f,bytes:bytes.length,sha256:await createHash('sha256').update(bytes).digest('hex')};
 }
+// Keep approval receipts distinct from the original report for idempotent retries.
+const saveFile=(tx,key,payment,f)=>tx.query('INSERT INTO payment_evidence(id,payment_id,name,mime,bytes,sha256,content) VALUES($1,$2,$3,$4,$5,$6,$7)',
+ [key,payment,f.name,f.mime,f.bytes,f.sha256,f.content]);
 export async function serviceMutation(db,b,actor){return transaction(db,async tx=>{
  if(b.action==='service.catalog'){
   const d=z.object({id,version:z.number().int(),min_price:amount.nullable(),max_price:amount.nullable(),active:z.boolean(),reason}).parse(b.data);
@@ -52,16 +58,22 @@ export async function serviceMutation(db,b,actor){return transaction(db,async tx
  }
  if(b.action==='service.report'){
   const d=z.object({id,target_kind:z.enum(['service','invoice','advance']),target_id:id,amount,method:z.enum(['cash','transfer','debit','credit']),paid_on:date.refine(v=>v<=todayCL(),'Fecha futura no permitida'),reference:z.string().trim().max(200),note:z.string().max(2000),payload:z.record(z.unknown()).default({}),evidence:z.array(z.unknown()).max(2)}).parse(b.data);
-  const files=d.evidence.map(evidence);ensure(d.method==='cash'||files.length>0,'Adjunta evidencia para pagos electrónicos');ensure(files.reduce((s,f)=>s+f.bytes,0)<=1200000,'Máximo 1,2 MB de evidencias por pago');
-  const previous=await one(tx,'SELECT * FROM reported_payments WHERE id=$1',[d.id]);if(previous){ensure(previous.target_kind===d.target_kind&&previous.note===d.note&&isDeepStrictEqual(previous.payload,d.payload)&&previous.target_id===d.target_id&&previous.amount==d.amount&&previous.method===d.method&&previous.reference===d.reference&&previous.paid_on===d.paid_on,'El identificador de pago ya se utilizó',409);const saved=(await tx.query('SELECT name,mime,sha256 FROM payment_evidence WHERE payment_id=$1 ORDER BY name,sha256',[d.id])).rows;const requested=files.map(({name,mime,sha256})=>({name,mime,sha256})).sort((a,b)=>a.name.localeCompare(b.name)||a.sha256.localeCompare(b.sha256));ensure(isDeepStrictEqual(saved,requested),'El comprobante del pago ya registrado es diferente',409);return;}
+  const files=await Promise.all(d.evidence.map(evidence));ensure(d.method==='cash'||files.length>0,'Adjunta evidencia para pagos electrónicos');ensure(files.reduce((s,f)=>s+f.bytes,0)<=1200000,'Máximo 1,2 MB de evidencias por pago');
+  const previous=await one(tx,'SELECT * FROM reported_payments WHERE id=$1',[d.id]);if(previous){ensure(previous.target_kind===d.target_kind&&previous.note===d.note&&isDeepStrictEqual(previous.payload,d.payload)&&previous.target_id===d.target_id&&previous.amount==d.amount&&previous.method===d.method&&previous.reference===d.reference&&previous.paid_on===d.paid_on,'El identificador de pago ya se utilizó',409);const saved=(await tx.query('SELECT name,mime,sha256 FROM payment_evidence WHERE payment_id=$1 AND left(id,8)<>\'receipt-\' ORDER BY name,sha256',[d.id])).rows;const requested=files.map(({name,mime,sha256})=>({name,mime,sha256})).sort((a,b)=>a.name.localeCompare(b.name)||a.sha256.localeCompare(b.sha256));ensure(isDeepStrictEqual(saved,requested),'El comprobante del pago ya registrado es diferente',409);return;}
   if(d.target_kind==='service'){const a=await one(tx,'SELECT * FROM service_appointments WHERE id=$1 FOR UPDATE',[d.target_id]);ensure(a&&a.status!=='cancelled'&&a.total!==null,'Completa la cotización antes de registrar anticipos');const n=Number((await one(tx,"SELECT coalesce(sum(amount),0) n FROM reported_payments WHERE target_kind='service' AND target_id=$1 AND status IN ('pending','approved')",[d.target_id])).n);ensure(n+d.amount<=Number(a.total),'El pago supera el saldo disponible');}
   if(d.target_kind==='invoice'){const i=await one(tx,'SELECT * FROM invoices WHERE id=$1 FOR UPDATE',[d.target_id]);ensure(i&&!i.review&&!i.voided,'Confirma el cargo antes del pago');const n=Number((await one(tx,"SELECT coalesce(sum(amount),0) n FROM reported_payments WHERE target_kind='invoice' AND target_id=$1 AND status='pending'",[d.target_id])).n);ensure(Number(i.paid)+n+d.amount<=Number(i.amount),'El pago supera el saldo disponible');}
   if(d.target_kind==='advance'){ensure(d.payload.clientId===d.target_id&&d.payload.total===d.amount,'Adelanto inconsistente');const client=await one(tx,'SELECT id,active FROM clients WHERE id=$1 FOR UPDATE',[d.target_id]);ensure(client&&client.active===1,'El adelanto requiere un cliente activo');z.string().uuid().parse(d.id);ensure(d.reference.length>0,'El adelanto requiere una referencia');ensure(typeof d.payload.start==='string'&&d.payload.start>=d.paid_on.slice(0,7),'El adelanto debe empezar en el mes del pago o después');const invoices=(await tx.query('SELECT * FROM invoices WHERE "clientId"=$1 ORDER BY id FOR UPDATE',[d.target_id])).rows;let plan;try{plan=advancePlan(invoices,d.payload.start,d.payload.months,d.payload.monthlyAmount,d.payload.tax_mode)}catch(e){throw new DomainError(e.message)}ensure(plan.reduce((s,p)=>s+p.pay,0)===d.amount,'Los saldos cambiaron; revisa el adelanto',409);ensure(!(await one(tx,"SELECT id FROM reported_payments WHERE target_kind='advance' AND target_id=$1 AND status='pending'",[d.target_id])),'Ya hay un adelanto pendiente para este cliente');}
   await tx.query('INSERT INTO reported_payments(id,target_kind,target_id,amount,method,paid_on,reference,note,payload,actor) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[d.id,d.target_kind,d.target_id,d.amount,d.method,d.paid_on,d.reference,d.note,JSON.stringify(d.payload),actor]);
-  for(const f of files)await tx.query('INSERT INTO payment_evidence(id,payment_id,name,mime,bytes,sha256,content) VALUES($1,$2,$3,$4,$5,$6,$7)',[randomUUID(),d.id,f.name,f.mime,f.bytes,f.sha256,f.content]);await audit(tx,d.id,b.action,actor,{target_kind:d.target_kind,target_id:d.target_id,amount:d.amount,method:d.method,evidence:files.map(f=>({name:f.name,sha256:f.sha256}))});return;
+  for(const f of files)await saveFile(tx,randomUUID(),d.id,f);await audit(tx,d.id,b.action,actor,{target_kind:d.target_kind,target_id:d.target_id,amount:d.amount,method:d.method,evidence:files.map(f=>({name:f.name,sha256:f.sha256}))});return;
  }
  if(b.action==='service.review'){
-  const d=z.object({id,status:z.enum(['approved','rejected','reversed']),reason}).parse(b.data),p=await one(tx,'SELECT * FROM reported_payments WHERE id=$1 FOR UPDATE',[d.id]);ensure(p,'Pago no encontrado');if(p.status===d.status)return;ensure(p.status==='pending'&&d.status!=='reversed'||p.status==='approved'&&d.status==='reversed','El pago ya fue revisado',409);
+  const d=z.object({id,status:z.enum(['approved','rejected','reversed']),reason,receipt:z.unknown().optional()}).parse(b.data),p=await one(tx,'SELECT * FROM reported_payments WHERE id=$1 FOR UPDATE',[d.id]);ensure(p,'Pago no encontrado');ensure(d.receipt===undefined||d.status==='approved','Solo puedes adjuntar un comprobante al aprobar.');
+  const receipt=d.receipt===undefined?null:await evidence(d.receipt);
+  if(p.status===d.status){
+   if(receipt)ensure(await one(tx,"SELECT 1 FROM payment_evidence WHERE payment_id=$1 AND left(id,8)='receipt-' AND sha256=$2",[p.id,receipt.sha256]),'El pago ya se aprobó con otra revisión. Actualiza la lista.',409);
+   return;
+  }
+  ensure(p.status==='pending'&&d.status!=='reversed'||p.status==='approved'&&d.status==='reversed','El pago ya fue revisado',409);
   const adapter={transaction:fn=>fn(tx)};
   if(d.status==='approved'){
    if(p.target_kind==='service'){const a=await one(tx,'SELECT * FROM service_appointments WHERE id=$1 FOR UPDATE',[p.target_id]);ensure(a&&a.status!=='cancelled'&&a.total!==null,'Servicio no disponible');const n=Number((await one(tx,"SELECT coalesce(sum(amount),0) n FROM reported_payments WHERE target_kind='service' AND target_id=$1 AND status='approved'",[p.target_id])).n);ensure(n+Number(p.amount)<=Number(a.total),'El pago supera el saldo');}
@@ -74,6 +86,7 @@ export async function serviceMutation(db,b,actor){return transaction(db,async tx
    const ids=p.target_kind==='invoice'?[p.id]:((await one(tx,"SELECT payload FROM customer_events WHERE type='advance_payment' AND payload->>'operationId'=$1",[p.id]))?.payload.allocations||[]).map(a=>a.paymentId).filter(Boolean);
    for(const key of ids){if(!(await one(tx,'SELECT id FROM payments WHERE reverses=$1',[key])))await collectionMutation(adapter,{action:'reversePayment',data:{id:randomUUID(),paymentId:key,date:todayCL(),reason:d.reason}},actor);}
   }
+  if(receipt)await saveFile(tx,'receipt-'+randomUUID(),p.id,receipt);
   await tx.query('UPDATE reported_payments SET status=$2,reviewed_by=$3,reason=$4,reviewed_at=now(),reversed_on=$5 WHERE id=$1',[p.id,d.status,actor,d.reason,d.status==='reversed'?todayCL():null]);await audit(tx,p.id,b.action,actor,{before:p.status,after:d.status},d.reason);return;
  }
  throw new DomainError('Operación de servicios no reconocida');

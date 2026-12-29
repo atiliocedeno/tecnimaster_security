@@ -4,7 +4,7 @@ import {PGlite} from '@electric-sql/pglite';
 import api from '../api/cobranza.mjs';
 import {migrate} from '../server/migrations.mjs';
 import {collectionMutation} from '../server/collections.mjs';
-import {serviceMutation} from '../server/services.mjs';
+import {serviceMutation,evidenceData} from '../server/services.mjs';
 import {movements} from '../server/movements.mjs';
 import {pendingCases} from '../server/pending.mjs';
 import {seed} from '../cobranza/preview/seed.mjs';
@@ -103,4 +103,30 @@ test('Original manual reminder uses dummy contacts, requires current approval an
  assert.equal((await review()).status,'simulated');
  assert.equal((await db.query('SELECT * FROM preview_manual')).rows.length,1);
  assert.equal((await db.query('SELECT * FROM whatsapp_test_reminders')).rows.length,0);
+});
+
+test('Approval preserves report evidence, rejects invalid files and never duplicates the receipt or payment',async t=>{
+ const db=new PGlite();t.after(()=>db.close());await migrate(db);await db.transaction(seed);
+ const pdf={name:'original.pdf',mime:'application/pdf',content:btoa('%PDF-1.4\noriginal')};
+ const receipt={...pdf,name:'confirmacion.pdf',content:btoa('%PDF-1.4\nconfirmacion')};
+ const id='qa-receipt';
+ const report=()=>serviceMutation(db,{action:'service.report',data:{id,target_kind:'invoice',target_id:'ren-0',
+  amount:3000,method:'transfer',paid_on:'2025-01-01',reference:'QA-1',note:'',evidence:[pdf]}},'Operador');
+ const review=(file,status='approved')=>serviceMutation(db,{action:'service.review',data:{id,status,reason:'Verificación de prueba',receipt:file}},'Revisor');
+ const files=async()=> (await db.query('SELECT id FROM payment_evidence WHERE payment_id=$1',[id])).rows;
+ await report();
+ await assert.rejects(review({...receipt,content:btoa('incorrecto')}),/contenido/);
+ await assert.rejects(review({...receipt,content:'A'.repeat(1000004)}));
+ await assert.rejects(review(receipt,'rejected'),/al aprobar/);
+ assert.equal((await files()).length,1);
+ assert.equal((await db.query("SELECT paid FROM invoices WHERE id='ren-0'")).rows[0].paid,0);
+ await review(receipt);await review(receipt);await report();
+ await assert.rejects(review(pdf),/otra revisión/);
+ const stored=await files();
+ assert.equal(stored.length,2);
+ assert.equal((await db.query("SELECT paid FROM invoices WHERE id='ren-0'")).rows[0].paid,3000);
+ for(const row of stored)assert.deepEqual(await evidenceData(db,row.id),row.id.startsWith('receipt-')?receipt:pdf);
+ await review(undefined,'reversed');
+ assert.equal((await files()).length,2);
+ assert.equal((await db.query("SELECT paid FROM invoices WHERE id='ren-0'")).rows[0].paid,0);
 });

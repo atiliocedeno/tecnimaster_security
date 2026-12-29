@@ -5,7 +5,7 @@ import collections from '../../server/migrations/001_collections.sql?raw';
 import status from '../../server/migrations/002_client_status.sql?raw';
 import services from '../../server/migrations/003_services.sql?raw';
 import {collectionsData,collectionMutation,DomainError} from '../../server/collections.mjs';
-import {seedServices,serviceData,serviceMutation} from '../../server/services.mjs';
+import {seedServices,serviceData,serviceMutation,evidenceData} from '../../server/services.mjs';
 import {financialQueue} from '../../server/monthly-finance.mjs';
 import {pendingCases} from '../../server/pending.mjs';
 import {movements} from '../../server/movements.mjs';
@@ -41,6 +41,7 @@ export async function localRequest(url,init={}){
   const params=new URL(url,location.origin).searchParams;
   if(!init.method||init.method==='GET'){
    switch(params.get('action')){
+    case 'evidence':return respond(await evidenceData(db,params.get('id')));
     case 'services':return respond(await serviceData(db));
     case 'monthlyPending':return respond(await pendingCases(db));
     case 'monthlyFinance':return respond(await financialQueue(db));
@@ -59,6 +60,7 @@ export async function localRequest(url,init={}){
    if(['service.catalog','service.appointment','service.transition','service.review'].includes(body.action)||
      (body.action==='service.report'&&body.data?.method==='cash'&&body.data.evidence?.length===0)){
     await serviceMutation(db,body,actor);
+    if(body.action==='service.review'&&body.data?.receipt)await db.syncToFs();
     return respond({ok:true});
    }
    if(['settings','client','vehicle','invoice','payment','advancePayment','reversePayment','adjustInvoice','voidInvoice',
