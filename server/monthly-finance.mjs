@@ -1,3 +1,4 @@
+import {safeReason} from './movements.mjs';
 import {z} from 'zod';
 import {createHash,randomUUID} from 'node:crypto';
 import {datesFor,tax,todayCL} from '../cobranza/calculations.mjs';
@@ -92,7 +93,7 @@ export async function monthlyFinance(tx,body,actor,{ensure,event,lockedClient}){
  if(lines.length)validateEvidence(r,d,lines,ensure);
  const plan={client:c.name,clientVersion:c.version,revision:r.review_version,period:r.period,row:r.source_row,lines,
   before:lines.reduce((n,l)=>n+l.before,0),after:lines.reduce((n,l)=>n+l.after,0),total:d.total};
- const key=digest({d,plan});
+ const key=await digest({d,plan});
  if(!apply)return {...plan,digest:key};
  ensure(key===approval.digest,'Cambió la vista previa. Revisa nuevamente los saldos.',409);
  const allocations=[];
@@ -114,7 +115,7 @@ export async function monthlyFinance(tx,body,actor,{ensure,event,lockedClient}){
    await tx.query('INSERT INTO payments(id,invoice_id,amount,paid_on,reference,note,actor) VALUES($1,$2,$3,$4,$5,$6,$7)',
     [paymentId,invoiceId,l.pay,d.paidOn,d.reference,d.reason,actor]);
    await tx.query('UPDATE invoices SET paid=paid+$2,version=version+1 WHERE id=$1',[invoiceId,l.pay]);
-   await event(tx,c.id,'payment',d.reason,{id:paymentId,invoiceId,amount:l.pay,reference:d.reference,record:r.id},actor,d.paidOn);
+   await event(tx,c.id,'payment',d.reason,{id:paymentId,invoiceId,amount:l.pay,before:{paid:l.alreadyPaid},after:{paid:l.alreadyPaid+l.pay},record:r.id},actor,d.paidOn);
   }
   allocations.push({invoiceId,paymentId,period:l.period,amount:l.pay});
  }
@@ -122,5 +123,5 @@ export async function monthlyFinance(tx,body,actor,{ensure,event,lockedClient}){
   await event(tx,c.id,'advance_payment',d.reason,{operationId:r.id,request:d,total:d.total,allocations:allocations.filter(a=>a.paymentId)},actor,d.paidOn);
  }
  await tx.query(`INSERT INTO customer_events(id,client_id,type,event_date,reason,payload,actor) VALUES($1,$2,'monthly_finance',$3,$4,$5,$6)`,
-  ['finance-'+r.id,c.id,todayCL(),d.reason,JSON.stringify({request:d,plan,allocations,digest:key}),actor]);
+  ['finance-'+r.id,c.id,todayCL(),safeReason(d.reason),JSON.stringify({request:d,plan,allocations,digest:key}),actor]);
 }

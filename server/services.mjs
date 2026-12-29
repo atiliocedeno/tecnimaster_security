@@ -1,3 +1,4 @@
+import {safeReason,journalPayload} from './movements.mjs';
 import {advancePlan} from '../cobranza/advance.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {z} from 'zod';
@@ -10,7 +11,7 @@ const id=z.string().min(1).max(100),amount=z.number().int().positive().max(10000
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v,'Fecha inválida');
 const ensure=(v,message,status=400)=>{if(!v)throw new DomainError(message,status)};
 const one=async(tx,sql,args=[])=>(await tx.query(sql,args)).rows[0];
-const audit=(tx,entity,action,actor,payload,why='')=>tx.query('INSERT INTO service_audit(id,entity_id,action,actor,payload,reason) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),entity,action,actor,JSON.stringify(payload),why]);
+const audit=(tx,entity,action,actor,payload,why='')=>tx.query('INSERT INTO service_audit(id,entity_id,action,actor,payload,reason) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),entity,action,actor,JSON.stringify(journalPayload(payload)),safeReason(why)]);
 export async function seedServices(tx){for(const [i,name] of SERVICE_NAMES.entries())await tx.query('INSERT INTO service_catalog(id,name) VALUES($1,$2) ON CONFLICT DO NOTHING',['service-'+(i+1),name]);}
 export async function serviceData(db){
  const [catalog,appointments,payments,evidence,audits,ledger,invoices]=await Promise.all([

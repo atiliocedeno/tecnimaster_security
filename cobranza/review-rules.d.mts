@@ -3,7 +3,7 @@ type Finding={issue:string;option:string;values:Record<string,string>};
 type Detail={team:string;owner:string;stage:string;due:string;issue?:string};
 type Review={issues:string[];history:{detail:Detail}[]};
 type Task<T extends Review>={issue:string;team:string;owner:string;stage:string;due:string;detail?:T['history'][number]['detail'];complete:boolean};
-export const teams:string[],stages:string[],fieldNames:Record<string,string>;
+export const issueNames:string[],teams:string[],stages:string[],fieldNames:Record<string,string>;
 export function issuePlan(issue:string):{team:string;code:string;why:string;check:string;options:string[];fields:string[]};
 export function requiredFields(issue:string,option:string):string[];
 export function checkFinding(issue:string,finding:Finding,mode:string):string;

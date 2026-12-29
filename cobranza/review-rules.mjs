@@ -33,8 +33,7 @@ const plans={
   'Contrasta el registro con el documento original. Describe la corrección y su respaldo.',
   ['Datos verificados','Corrección documentada'])
 };
-export function issuePlan(issue){
- const key=({
+const issueCodes={
   'Conciliar monto y total':'payment','Comprobar saldo y pagos posteriores':'balance',
   'Distribuir el abono por período':'partial','Confirmar período cubierto':'coverage',
   'Confirmar vigencia anual':'coverage','Cambio en el monto mensual':'tariff','Revisar el monto':'tariff',
@@ -42,7 +41,10 @@ export function issuePlan(issue){
   'Nombre o teléfono repetido en la hoja':'identity','Nombre o teléfono ya registrado en Cobranza':'identity',
   'Cruce ambiguo con el mes anterior':'identity','Mismo teléfono con otro nombre en el período anterior':'identity',
   'Referencia ya registrada':'identity'
- })[issue];
+ };
+export const issueNames=Object.keys(issueCodes);
+export function issuePlan(issue){
+ const key=issueCodes[issue];
  const code=Object.hasOwn(plans,key)?key:'other';
  return {code,...plans[code]};
 }

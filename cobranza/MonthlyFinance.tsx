@@ -1,3 +1,4 @@
+import {request as apiRequest} from "./request";
 import React,{useEffect,useState} from 'react';
 import type {Invoice} from './logic';
 import {todayCL,monthDay} from './calculations.mjs';
@@ -18,7 +19,7 @@ export function MonthlyFinance({invoices,busy,save}:Props){
  const [reload,refresh]=useState(0),[loading,wait]=useState(true),[error,fail]=useState(''),[message,notify]=useState('');
  useEffect(()=>{
   const c=new AbortController();wait(true);fail('');
-  fetch('/api/cobranza?action=monthlyFinance',{signal:c.signal}).then(async res=>{
+  apiRequest('/api/cobranza?action=monthlyFinance',{signal:c.signal}).then(async res=>{
    const data=await res.json();if(!res.ok||!Array.isArray(data))throw Error();
    if(!c.signal.aborted)list(data);
   }).catch(()=>{if(!c.signal.aborted)fail('No se pudo consultar la bandeja financiera.')}).finally(()=>{if(!c.signal.aborted)wait(false)});
@@ -31,7 +32,10 @@ export function MonthlyFinance({invoices,busy,save}:Props){
   {selected?<Editor row={selected} invoices={invoices} busy={busy||loading||!!error} save={save} exit={msg=>{choose(null);notify(msg);refresh(n=>n+1)}}/>:
    <><button type="button" disabled={busy||loading} onClick={()=>refresh(n=>n+1)}>Actualizar bandeja financiera</button>
     {!error&&!loading&&!rows.length&&<p>Cuando cierres un expediente en Pendientes de revisión aparecerá aquí.</p>}
-    {rows.map(r=><article key={r.id}><b>{nameOf(r)}</b><p>{r.findings.map(f=>f.option).join(' · ')}</p>
+    {rows.map(r=><article key={r.id}><b>{nameOf(r)}</b>
+     <p>Por conciliar · Mensualidad {money(r.original.amount)} · Total {money(r.original.total)} · Diferencia {money(r.original.total==null||r.original.amount==null?null:r.original.total-r.original.amount)}</p>
+     <small>{r.findings.map(f=>f.issue).join(' · ')} · Expediente {r.id}</small>
+     {rows.some(x=>x.id!==r.id&&x.client_id===r.client_id&&x.period===r.period)&&<p role="alert">Posible duplicado del mismo cliente y período. Contrasta ambos expedientes antes de confirmar.</p>}<p>{r.findings.map(f=>f.option).join(' · ')}</p>
      <button type="button" disabled={busy||loading||!!error} onClick={()=>{choose(r);notify('')}}>Revisar impacto · fila {r.source_row}</button></article>)}</>}
  </details>;
 }
@@ -79,7 +83,7 @@ function Editor({row:r,invoices,busy,save,exit}:Props&{row:RecordRow;exit:(msg:s
   if(!none&&allocated!==value(total))return fail('Distribuye exactamente el total del comprobante.');
   wait(true);
   try{
-   const res=await fetch('/api/cobranza',{method:'POST',headers:{'Content-Type':'application/json','X-Cobranza-Request':'1'},
+   const res=await apiRequest('/api/cobranza',{method:'POST',headers:{'Content-Type':'application/json','X-Cobranza-Request':'1'},
     body:JSON.stringify({action:'monthlyFinancePreview',data:request})});
    const data=await res.json();if(!res.ok||!data.digest)throw Error(data.error||'No se pudo calcular el impacto.');
    show(data);

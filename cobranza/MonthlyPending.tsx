@@ -1,8 +1,9 @@
+import {request as apiRequest} from "./request";
 import React,{useEffect,useState} from 'react';
 import type {Client} from './logic';
 import {cleanName,inactiveKind,inactiveLabel} from './monthly-review.mjs';
 import {phoneInfo,todayCL} from './calculations.mjs';
-import {teams,stages,issuePlan,fieldNames,requiredFields,checkFinding,relatedContacts,taskFor,openTasks,needsDecision} from './review-rules.mjs';
+import {issueNames,teams,stages,issuePlan,fieldNames,requiredFields,checkFinding,relatedContacts,taskFor,openTasks,needsDecision} from './review-rules.mjs';
 import './reviews.css';
 
 type Original={line:number;name:string;phone:string;cars:string;note?:string;status:string;
@@ -19,7 +20,10 @@ function delta(r:Original){
 }
 const ready='Listo para cierre';
 const overdue=(task:ReturnType<typeof taskFor>)=>!!task.due&&task.due<todayCL();
-export const discardReview=()=>!document.querySelector('[data-review-dirty="true"]')||window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?');
+export function discardReview(leaving=true){
+ if(document.querySelector('[data-review-dirty="true"]'))return window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?');
+ return !leaving||!document.querySelector('[data-review-open="true"]')||window.confirm('Quedan observaciones pendientes. El expediente seguirá abierto. ¿Salir?');
+}
 
 export function MonthlyPending({clients,busy,save}:Props){
  const [rows,setRows]=useState<Row[]>([]),[revision,reload]=useState(0);
@@ -29,7 +33,7 @@ export function MonthlyPending({clients,busy,save}:Props){
  useEffect(()=>{
   const c=new AbortController();
   setLoading(true);fail('');
-  fetch('/api/cobranza?action=monthlyPending',{signal:c.signal}).then(async res=>{
+  apiRequest('/api/cobranza?action=monthlyPending',{signal:c.signal}).then(async res=>{
    const data=await res.json();
    if(!res.ok||!Array.isArray(data))throw Error();
    if(!c.signal.aborted)setRows(data);
@@ -47,7 +51,7 @@ export function MonthlyPending({clients,busy,save}:Props){
  });
  const reset=()=>{search('');filter('');setTeam('');setState('')};
  return <details className="mi-pending tm-reviews">
-  <summary>Pendientes de revisión {loading?'…':error?'':('('+rows.length+')')}</summary>
+  <summary onClick={e=>{if(selected&&!discardReview())e.preventDefault();else if(selected)choose(null)}}>Pendientes de revisión {loading?'…':error?'':('('+rows.length+')')}</summary>
   <p>Cada expediente aparece en todas las áreas con observaciones abiertas. Los conteos por área se superponen. Al resolver la última observación, pasa a «Listo para cierre».</p>
   {message&&<p role="status">{message}</p>}
   {error&&<p role="alert">{error}</p>}
@@ -83,18 +87,19 @@ function Resolution({focus,switchTo,row,rows,clients,busy,save,close,done}:Props
  const panel=React.useRef<HTMLElement>(null);
  useEffect(()=>{panel.current?.scrollIntoView({block:'start'});},[]);
  const [dirty,setDirty]=useState(false);
+ const [extra,setExtra]=useState(''),[note,setNote]=useState('');
  useEffect(()=>{
-  if(!dirty)return;
+  if(!dirty&&!openTasks(row).length)return;
   function guard(e:BeforeUnloadEvent){e.preventDefault();e.returnValue=true}
   window.addEventListener('beforeunload',guard);
   return ()=>window.removeEventListener('beforeunload',guard);
- },[dirty]);
+ },[dirty,row]);
  const r=row.original,closing=!focus,active=focus?taskFor(row,focus):null,last=active?.detail;
  const tasks=row.issues.map(i=>taskFor(row,i));
  const pinned=tasks.find(t=>t.complete&&needsDecision(t.issue)&&t.issue!==focus)?.detail?.draft;
  const draft=pinned||last?.draft||row.history.find(h=>!h.detail.issue)?.detail?.draft;
  const [team,setTeam]=useState(active?.team||row.history[0]?.detail.team||teams[0]),[owner,setOwner]=useState(last?.owner||''),[due,setDue]=useState(last?.due||'');
- const [status,setStatus]=useState(active?.complete?'En revisión':last?.stage||'En revisión'),[reason,explain]=useState('');
+ const [status,setStatus]=useState(!last||active?.complete||last.stage===stages[0]?'En revisión':last.stage),[reason,explain]=useState('');
  const [mode,change]=useState(draft?.mode||''),[clientId,pick]=useState(draft?.clientId||'');
  const [name,setName]=useState(draft?.name??r.name),[phone,setPhone]=useState(draft?.phone??r.phone),[cars,setCars]=useState(draft?.cars??r.cars);
  const [approved,approve]=useState(false),[error,fail]=useState('');
@@ -123,7 +128,7 @@ function Resolution({focus,switchTo,row,rows,clients,busy,save,close,done}:Props
   }
   else{approve(false);fail('No se pudo guardar. Revisa el aviso de Cobranza y vuelve a la lista para actualizar.');}
  }
- return <section ref={panel} data-review-dirty={dirty} className="mi-resolution" onChange={e=>{setDirty(true);if((e.target as HTMLInputElement).type!=='checkbox')approve(false)}}>
+ return <section ref={panel} data-review-dirty={dirty} data-review-open={!!openTasks(row).length} className="mi-resolution" onChange={e=>{setDirty(true);if((e.target as HTMLInputElement).type!=='checkbox')approve(false)}}>
   <button type="button" disabled={busy} onClick={()=>{if(discardReview())close()}}>Volver a pendientes</button>
   <h3>{r.name} · {row.period} · fila {r.line}</h3>
   <p>{r.status||'Sin estado'} · Teléfono {r.phone||'sin registrar'} · Autos {r.cars||'—'}</p>
@@ -132,13 +137,27 @@ function Resolution({focus,switchTo,row,rows,clients,busy,save,close,done}:Props
   <p>Nota original · {r.note||'Sin nota'}</p>
   {!!matches.clients.length&&<p>Posibles fichas coincidentes · {matches.clients.map(c=>c.name+' '+c.phone).join(' / ')}</p>}
   {!!matches.rows.length&&<p>Otros registros por comparar · {matches.rows.map(m=>m.original.name+' ('+m.period+', fila '+m.original.line+')').join(' / ')}</p>}
+  <small>Expediente {row.id}</small>
+  {!!openTasks(row).length&&<p role="status">Quedan {openTasks(row).length} observaciones pendientes. El cierre está bloqueado.</p>}
+  <details><summary>Agregar observación</summary>
+   <div className="mi-tools"><label>Nuevo motivo<select value={extra} onChange={e=>setExtra(e.target.value)}>
+    <option value="">Elige el motivo</option>{issueNames.filter(i=>!row.issues.includes(i)).map(i=><option key={i}>{i}</option>)}
+   </select></label>
+   <label>Fundamento sin datos sensibles<input value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/></label>
+   <button disabled={busy||!extra||note.trim().length<3} type="button" onClick={async()=>{
+    if(!window.confirm('Se agregará la observación y volverás a la lista. Se descartarán otras ediciones sin guardar. ¿Continuar?'))return;
+    if(await save({action:'monthlyAddIssue',data:{record:row.id,version:row.review_version,issue:extra,reason:note}}))
+      done('Observación agregada · '+issuePlan(extra).team,false);
+   }}>Registrar observación</button></div>
+   {extra&&<p>{issuePlan(extra).team} · {issuePlan(extra).check}</p>}
+  </details>
   <h4>Observaciones · {tasks.filter(t=>t.complete).length} de {tasks.length} resueltas</h4>
   {tasks.map(t=>{const plan=issuePlan(t.issue),result=findings.find(f=>f.issue===t.issue)!;return <article key={t.issue}>
    <strong>{t.issue} · {t.team} · {t.stage}</strong>
    <p>{plan.why} {plan.check}</p>
    {t.detail&&<p>{t.owner} · {t.detail.reason}</p>}
    {t.complete&&<p>{result.option}{Object.entries(result.values).map(([k,v])=><span key={k}> · {fieldNames[k]} {['start','end'].includes(k)?v:money(Number(v))}</span>)}</p>}
-   {focus!==t.issue&&<button type="button" disabled={busy} onClick={()=>{if(discardReview())switchTo(t.issue)}}>{t.complete?'Revisar resolución':'Gestionar'} · {t.issue}</button>}
+   {focus!==t.issue&&<button type="button" disabled={busy} onClick={()=>{if(discardReview(false))switchTo(t.issue)}}>{t.complete?'Revisar resolución':'Gestionar'} · {t.issue}</button>}
   </article>})}
   {!closing&&!openTasks(row).length&&<button type="button" onClick={()=>{if(discardReview())switchTo('')}}>Ir al cierre</button>}
   {!!row.history.length&&<details><summary>Historial de gestión ({row.history.length})</summary>{row.history.map((h,i)=><article key={i}>
