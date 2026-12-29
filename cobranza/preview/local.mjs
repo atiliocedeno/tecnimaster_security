@@ -1,4 +1,4 @@
-import {chat} from './chat.mjs';
+import {prepareContacts,localReminder} from './manual.mjs';
 import {PGlite} from '@electric-sql/pglite';
 import schema from '../../server/schema.sql?raw';
 import collections from '../../server/migrations/001_collections.sql?raw';
@@ -20,11 +20,13 @@ export async function start(){
      if(!lock)throw Error('Otra pestaña está abierta');
      db=new PGlite('idb://tm-cobranzas-preview-v1');
      await db.transaction(async tx=>{
-       if((await tx.query("SELECT to_regclass('public.collection_settings') AS ready")).rows[0].ready)return expandDemo(tx);
-       for(const sql of [schema,collections,status,services])await tx.exec(sql);
-       await seedServices(tx);
-       await seed(tx);
+       if(!(await tx.query("SELECT to_regclass('public.collection_settings') AS ready")).rows[0].ready){
+         for(const sql of [schema,collections,status,services])await tx.exec(sql);
+         await seedServices(tx);
+         await seed(tx);
+       }
        await expandDemo(tx);
+       await prepareContacts(tx);
      });
      resolve();
      // IndexedDB-backed PGlite requires a single writer for the lifetime of this page.
@@ -44,11 +46,16 @@ export async function localRequest(url,init={}){
     case 'monthlyFinance':return respond(await financialQueue(db));
     case 'movements':return respond(await movements(db,params));
     case null:return respond({...await collectionsData(db,{scope:params.get('scope')||'overview',clientId:params.get('clientId')||''}),
-     messagingDisabled:true,monthlyEnabled:true,manualWhatsApp:false,waTestEnabled:false,testImportsEnabled:false});
+     messagingDisabled:true,monthlyEnabled:true,manualWhatsApp:true,waTestEnabled:false,testImportsEnabled:false});
    }
   }
   if(init.method==='POST'){
    const body=JSON.parse(init.body);
+   if(body.action==='manualPreview'||body.action==='manualSend'){
+    const result=await localReminder(db,body);
+    if(body.action==='manualSend')await db.syncToFs();
+    return respond(result);
+   }
    if(['service.catalog','service.appointment','service.transition','service.review'].includes(body.action)||
      (body.action==='service.report'&&body.data?.method==='cash'&&body.data.evidence?.length===0)){
     await serviceMutation(db,body,actor);
@@ -66,9 +73,4 @@ export async function localRequest(url,init={}){
   return e instanceof DomainError?respond({error:e.message},e.status):
    respond({error:e.code==='23505'?'Registro duplicado. Revisa la referencia.':'Revisa los campos de la simulación.'},400);
  }
-}
-export async function simulateChat(command){
- const entries=await chat(db,command);
- if(command.type!=="list")await db.syncToFs();
- return entries;
 }

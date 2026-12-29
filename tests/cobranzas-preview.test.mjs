@@ -77,3 +77,24 @@ test('Catalog preserves limits on rejection, and the journal exposes neither cre
  const items=await movements(db,new URLSearchParams());
  assert.match(items.rows.find(m=>m.module==='Precios').after,/30000/);
 });
+
+test('Original manual reminder uses dummy contacts, requires current approval and records only a local simulation',async t=>{
+ const {expandDemo}=await import('../cobranza/preview/seed.mjs');
+ const {prepareContacts,localReminder}=await import('../cobranza/preview/manual.mjs');
+ const db=new PGlite();t.after(()=>db.close());await migrate(db);
+ await db.transaction(async tx=>{await seed(tx);await expandDemo(tx);await prepareContacts(tx)});
+ const id='qa-charge-041';
+ const review=()=>localReminder(db,{action:'manualPreview',id});
+ const send=data=>localReminder(db,{action:'manualSend',id,data});
+ const first=await review();
+ assert.equal(first.to,'+12025550141');
+ assert.match(first.body,/Demo Pendiente 041/);
+ await assert.rejects(send(first),/revisión/);
+ await db.query('UPDATE clients SET version=version+1 WHERE id=$1',['qa-demo-041']);
+ await assert.rejects(send({...first,approved:true}),/revisión/);
+ const current=await review();
+ assert.equal((await send({...current,approved:true})).status,'simulated');
+ assert.equal((await review()).status,'simulated');
+ assert.equal((await db.query('SELECT * FROM preview_manual')).rows.length,1);
+ assert.equal((await db.query('SELECT * FROM whatsapp_test_reminders')).rows.length,0);
+});
