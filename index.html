@@ -55,7 +55,7 @@
   <!-- Template Main CSS File -->
   <link href="assets/css/style.css?v=c60bd02" rel="stylesheet">
   <link href="assets/css/sections-modern.css?v=c60bd02" rel="stylesheet">
-  <link href="assets/css/products.css?v=gear-5" rel="stylesheet">
+  <link href="assets/css/products.css?v=gear-6" rel="stylesheet">
 
 
   <script type="application/ld+json">
@@ -285,11 +285,18 @@
           </ul>
           <button type="button" aria-haspopup="dialog" class="gear-more">Ver qué incluye <span aria-hidden="true">+</span></button>
         </article>
-        <div class="gear-controls" role="group" aria-label="Cambiar equipo">
-          <button type="button" aria-label="Equipo anterior" data-move="-1">←</button>
-          <span class="gear-count"><b>04</b><span></span>04</span>
-          <button type="button" aria-label="Equipo siguiente" data-move="1">→</button>
+      </div>
+      <div class="gear-navigation">
+        <div class="gear-controls" role="group" aria-label="Elegir equipo">
+          <button type="button" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 14 14 5M9 19 20 8"/></svg><span>Lámina de seguridad</span></button>
+          <button type="button" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 20c-2-4-2-8-2-9a6 6 0 0 1 12 0c0 5 1 6 2 8M10 20c-1-4-1-6-1-9a3 3 0 0 1 6 0c0 4 0 7 2 10M12 11c0 5 0 7 1 10M3 13v-2a9 9 0 0 1 18 0v3"/></svg><span>Biométrico</span></button>
+          <button type="button" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="7" y="5" width="10" height="15" rx="3"/><path d="M10 2h4M10 10h4M10 14h4M3 8v8M21 8v8"/></svg><span>Chip de presencia</span></button>
+          <button type="button" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/></svg><span>GPS autogestionable</span></button>
+        </div>
+        <div class="gear-playback">
           <button type="button" aria-label="Pausar presentación" class="gear-play"><i class="bi bi-pause-fill" aria-hidden="true"></i></button>
+          <div class="gear-track" aria-hidden="true"><span></span></div>
+          <span>Explora tu protección</span>
         </div>
       </div>
       <dialog aria-labelledby="gear-dialog-title">
@@ -302,7 +309,7 @@
         <small>Confirma disponibilidad y compatibilidad con tu vehículo al cotizar.</small>
       </dialog>
     </section>
-    <script src="assets/js/equipos.js?v=gear-5" defer></script>
+    <script src="assets/js/equipos.js?v=gear-6" defer></script>
 
     <!-- ======= Conversion Section ======= -->
     <section class="conversion" aria-labelledby="conversion-title">

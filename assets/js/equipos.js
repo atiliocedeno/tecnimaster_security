@@ -44,13 +44,18 @@
   let index = 3
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches
   let visible = false
-  let timer
+  const choices = [...root.querySelectorAll('.gear-controls button')]
+  const progress = get('.gear-track span').animate(
+    [{transform: 'scaleX(0)'}, {transform: 'scaleX(1)'}], 7000
+  )
+  progress.pause()
+  progress.onfinish = () => show(index + 1)
   let reading = false
 
   function schedule() {
-    clearTimeout(timer)
     if (visible && !paused && !reading && !document.hidden && !dialog.open)
-      timer = setTimeout(() => show(index + 1), 7000)
+      progress.play()
+    else progress.pause()
   }
   function renderList(selector, entries) {
     get(selector).replaceChildren(...entries.map(text => {
@@ -68,7 +73,8 @@
     get('.gear-category').textContent = item.category
     renderList('.gear-benefits', item.benefits)
     get('.gear-tag span').textContent = item.tag
-    get('.gear-count b').textContent = String(index + 1).padStart(2, '0')
+    choices.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)))
+    progress.currentTime = 0
     image.src = 'assets/img/equipos/' + item.photo + '.webp'
     image.alt = item.alt
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -89,12 +95,18 @@
     pause(true)
     show(index + step)
   }
-  root.querySelectorAll('[data-move]').forEach(btn => btn.onclick = () => move(Number(btn.dataset.move)))
+  choices.forEach((button, i) => {
+    button.onclick = () => {
+      pause(true)
+      if (index !== i) show(i)
+    }
+  })
   play.onclick = () => pause(!paused)
   root.addEventListener('keydown', event => {
     if (dialog.open || !['ArrowLeft','ArrowRight'].includes(event.key)) return
     event.preventDefault()
     move(event.key === 'ArrowLeft' ? -1 : 1)
+    if (choices.includes(event.target)) choices[index].focus({preventScroll: true})
   })
   let start
   visual.addEventListener('touchstart', e => { start = e.touches[0] }, {passive:true})
