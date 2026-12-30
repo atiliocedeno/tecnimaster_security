@@ -15,7 +15,7 @@
 .coverage-chat:hover{background:#055c3a;color:white}
 
 /* Carrusel de equipos integrado en la portada. */
-#features.tm-gear{padding:0;isolation:isolate;overflow:hidden;color:white;font:400 16px/1.4 'DM Sans',Arial,sans-serif;background:radial-gradient(ellipse at 54% 70%,#ffffff17,transparent 56%),linear-gradient(120deg,#420003 -55%,#9a0006 75%)}
+#features.tm-gear{padding:0;isolation:isolate;overflow:hidden;color:white;font:400 16px/1.4 'DM Sans',Arial,sans-serif;background:var(--tm-ink)}
 .tm-gear .gear-stage{max-width:1680px;margin:auto;position:relative;height:clamp(650px,52vw,820px)}
 .gear-eyebrow,.gear-copy>span,.gear-category,.gear-price span{font-size:12px;text-transform:uppercase;letter-spacing:1.6px;font-weight:600}
 .gear-eyebrow{position:absolute;top:6%;left:5%;display:flex;align-items:center;gap:12px}
