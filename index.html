@@ -55,9 +55,7 @@
   <!-- Template Main CSS File -->
   <link href="assets/css/style.css?v=c60bd02" rel="stylesheet">
   <link href="assets/css/sections-modern.css?v=c60bd02" rel="stylesheet">
-  <link href="assets/css/products.css?v=c60bd02" rel="stylesheet">
-  <link href="assets/css/products.css?v=c60bd02" rel="stylesheet">
-  <link href="assets/css/products.css?v=c60bd02" rel="stylesheet">
+  <link href="assets/css/products.css?v=home-access-1" rel="stylesheet">
 
 
   <script type="application/ld+json">
@@ -177,16 +175,16 @@
           <li><a class="nav-link scrollto" href="#features">Equipos</a></li>
           <li><a class="nav-link scrollto" href="#team">Equipo</a></li>
           <li><a class="nav-link scrollto" href="#contact">Contacto</a></li>
-          <li class="dropdown"><a href="#" aria-haspopup="true"><span>Acceso a plataforma</span> <i class="bi bi-chevron-down"></i></a>
-            <ul>
-              <li><a href="https://app.tecnimastersecurity.com/authentication/create" target="_blank" rel="noopener noreferrer">Plataforma web</a></li>
-              <li><a href="http://154.12.242.85/login/5643" target="_blank" rel="noopener noreferrer">Plataforma auxiliar</a></li>
-              <li><a href="/cobranza/">Cobranza</a></li>
-
+          <li class="access-group">
+            <button id="access-toggle" type="button" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-controls="access-links">
+              Iniciar sesión <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
+            <ul id="access-links" class="dropdown-menu" aria-labelledby="access-toggle">
+              <li><a class="dropdown-item" href="https://app.tecnimastersecurity.com/authentication/create" target="_blank" rel="noopener noreferrer">Plataforma web <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
+              <li><a class="dropdown-item" href="http://154.12.242.85/login/5643" target="_blank" rel="noopener noreferrer">Plataforma auxiliar <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
+              <li><a class="dropdown-item" href="/cobranza/">Acceso interno <i class="bi bi-lock" aria-hidden="true"></i></a></li>
             </ul>
           </li>
-
-
           <li><a class="nav-link getstarted" href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20informaci%C3%B3n%20para%20mi%20veh%C3%ADculo." target="_blank" rel="noopener noreferrer">WhatsApp<img class="logo_Wh"
                 src="assets/img/whatsapp.png" alt="" aria-hidden="true"></a> </li>
         </ul>
@@ -239,51 +237,6 @@
       </ul>
     </div>
     </section>
-    <!-- ======= Clients Section ======= -->
-    <section id="clients" class="clients bg-white">
-      <div class="container" data-aos="zoom-in">
-
-        <div class="clients-heading">
-          <h2>Más información, más control de tu vehículo</h2>
-          <p>Utilizamos dispositivos de alta tecnología para proteger tu vehículo y darte mayor tranquilidad.</p>
-        </div>
-
-        <div class="clients-grid" role="list">
-          <article class="client-benefit" role="listitem">
-            <img src="assets/img/clients/client-1.png" class="img-fluid" loading="lazy" decoding="async" alt="Seguimiento en línea">
-            <p>Seguimiento en línea</p>
-          </article>
-
-          <article class="client-benefit" role="listitem">
-            <img src="assets/img/clients/client-2.png" class="img-fluid" loading="lazy" decoding="async" alt="Historial de ruta">
-            <p>Historial de ruta</p>
-          </article>
-
-          <article class="client-benefit" role="listitem">
-            <img src="assets/img/clients/client-3.png" class="img-fluid" loading="lazy" decoding="async" alt="Ubicación en tiempo real">
-            <p>Ubicación en tiempo real</p>
-          </article>
-
-          <article class="client-benefit" role="listitem">
-            <img src="assets/img/clients/client-4.png" class="img-fluid" loading="lazy" decoding="async" alt="Control del motor desde la aplicación">
-            <p>Apagado y encendido del motor desde la app</p>
-          </article>
-
-          <article class="client-benefit" role="listitem">
-            <img src="assets/img/clients/client-5.png" class="img-fluid" loading="lazy" decoding="async" alt="Información de velocidad del automóvil">
-            <p>Velocidad actual del automóvil</p>
-          </article>
-
-          <article class="client-benefit" role="listitem">
-            <img src="assets/img/clients/client-6.png" class="img-fluid" loading="lazy" decoding="async" alt="Notificaciones por WhatsApp">
-            <p>Notificaciones por WhatsApp</p>
-          </article>
-        </div>
-
-      </div>
-    </section><!-- End Clients Section -->
-
-
     <!-- ======= About Section ======= -->
     <section id="about" class="about location-section" aria-labelledby="location-title">
       <div class="container">
@@ -301,25 +254,72 @@
       </div>
     </section><!-- End About Section -->
 
-    <!-- ======= About Boxes Section ======= -->
-    <section id="about-boxes" class="about-boxes">
-      <div class="container" data-aos="fade-up">
-
-        <div class="mission-overview" data-aos="fade-up" data-aos-delay="100">
-          <div class="mission-overview-copy">
-            <span class="mission-overview-eyebrow">Conócenos mejor</span>
-            <h2>Misión y visión en una página dedicada</h2>
-            <p>Reunimos nuestra propuesta y dirección estratégica en un espacio propio para mantener el inicio más enfocado y facilitar la lectura.</p>
-          </div>
-          <a class="mission-overview-link" href="mision-vision.html">Ver misión y visión <i class="bi bi-arrow-right"></i></a>
+    <section id="features" class="security-products" aria-labelledby="security-products-title">
+      <div class="container">
+        <div class="security-products-heading">
+          <span>SEGURIDAD VEHICULAR</span>
+          <h2 id="security-products-title">¿Cómo quieres proteger tu vehículo?</h2>
+          <p>Compara las opciones para controlar el arranque o seguir la ubicación de tu vehículo.</p>
         </div>
-
+        <div class="security-products-grid">
+          <article class="security-product" id="tab-1">
+            <div class="security-product-image">
+              <img src="assets/img/features-1.png" alt="Dispositivos de proximidad y módulo del inmovilizador" loading="lazy" decoding="async">
+            </div>
+            <div class="security-product-body">
+              <span class="security-product-tag">Proximidad</span>
+              <h3>Inmovilizador antiportonazo</h3>
+              <p>Lleva el dispositivo contigo para que el sistema reconozca tu presencia y permita el arranque.</p>
+              <ul>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Identificación por proximidad</li>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Bloqueo del motor</li>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Evaluación de compatibilidad</li>
+              </ul>
+              <a class="security-product-cta" href="https://wa.me/56956100303?text=Hola%2C%20quisiera%20cotizar%20Inmovilizador%20antiportonazo.%20Mi%20veh%C3%ADculo%20es%3A%20marca%2C%20modelo%20y%20a%C3%B1o." target="_blank" rel="noopener noreferrer" aria-label="Cotizar por WhatsApp: Inmovilizador antiportonazo">
+                <i class="bi bi-whatsapp" aria-hidden="true"></i> Cotizar por WhatsApp
+              </a>
+            </div>
+          </article>
+          <article class="security-product" id="tab-2">
+            <div class="security-product-image">
+              <img src="assets/img/features-2.png" alt="Uso del lector de huella en el interior del vehículo" loading="lazy" decoding="async">
+            </div>
+            <div class="security-product-body">
+              <span class="security-product-tag">Huella digital</span>
+              <h3>Corta corriente biométrico</h3>
+              <p>Tu huella autoriza el arranque. Puedes registrar a quienes comparten el vehículo contigo.</p>
+              <ul>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Verificación por huella</li>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Registro de varios usuarios</li>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Modo de servicio para el taller</li>
+              </ul>
+              <a class="security-product-cta" href="https://wa.me/56956100303?text=Hola%2C%20quisiera%20cotizar%20Corta%20corriente%20biom%C3%A9trico.%20Mi%20veh%C3%ADculo%20es%3A%20marca%2C%20modelo%20y%20a%C3%B1o." target="_blank" rel="noopener noreferrer" aria-label="Cotizar por WhatsApp: Corta corriente biométrico">
+                <i class="bi bi-whatsapp" aria-hidden="true"></i> Cotizar por WhatsApp
+              </a>
+            </div>
+          </article>
+          <article class="security-product" id="tab-3">
+            <div class="security-product-image">
+              <img src="assets/img/features-3.png" alt="Módulo de rastreo GPS 4G y cable de conexión" loading="lazy" decoding="async">
+            </div>
+            <div class="security-product-body">
+              <span class="security-product-tag">Localización</span>
+              <h3>GPS 4G · Rastreo 24/7</h3>
+              <p>Sigue tu vehículo desde la aplicación y recibe alertas por WhatsApp durante el recorrido.</p>
+              <ul>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Ubicación en tiempo real</li>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Historial de rutas</li>
+                <li><i class="bi bi-check2" aria-hidden="true"></i>Atención telefónica 24/7</li>
+              </ul>
+              <a class="security-product-cta" href="https://wa.me/56956100303?text=Hola%2C%20quisiera%20cotizar%20GPS%204G%20%C2%B7%20Rastreo%2024/7.%20Mi%20veh%C3%ADculo%20es%3A%20marca%2C%20modelo%20y%20a%C3%B1o." target="_blank" rel="noopener noreferrer" aria-label="Cotizar por WhatsApp: GPS 4G · Rastreo 24/7">
+                <i class="bi bi-whatsapp" aria-hidden="true"></i> Cotizar por WhatsApp
+              </a>
+            </div>
+          </article>
+        </div>
+        <p class="security-products-note">La cotización depende de la marca, el modelo y el año de tu vehículo. Consulta la compatibilidad y las condiciones de instalación.</p>
       </div>
-    </section><!-- End About Boxes Section -->
-
-
-
-<section id="features" class="security-products" aria-labelledby="security-products-title"><div class="container"><div class="security-products-heading"><span>PROTECCIÓN PARA TU VEHÍCULO</span><h2 id="security-products-title">Nuestra prioridad es tu seguridad</h2><p>Tres soluciones, distintas formas de protegerte. Te ayudamos a elegir la adecuada para tu vehículo.</p></div><div class="security-products-grid"><article class="security-product" id="tab-1"><div class="security-product-image"><img src="assets/img/features-1.png" alt="Inmovilizador antiportonazo" loading="lazy" decoding="async"></div><div class="security-product-body"><span class="security-product-tag">Protección por proximidad</span><h3>Inmovilizador antiportonazo</h3><p>Una alternativa de inmovilización para reforzar la seguridad de tu vehículo.</p><ul><li><i class="bi bi-check2" aria-hidden="true"></i>Control mediante dispositivo de proximidad</li><li><i class="bi bi-check2" aria-hidden="true"></i>Sistema de bloqueo del motor</li><li><i class="bi bi-check2" aria-hidden="true"></i>Evaluación según tu vehículo</li></ul><a class="security-product-cta" href="https://wa.me/56956100303?text=Hola%2C%20quisiera%20cotizar%20Inmovilizador%20antiportonazo.%20Mi%20veh%C3%ADculo%20es%3A%20marca%2C%20modelo%20y%20a%C3%B1o." target="_blank" rel="noopener noreferrer" aria-label="Consultar por WhatsApp: Inmovilizador antiportonazo">Consultar este producto <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div></article><article class="security-product" id="tab-2"><div class="security-product-image"><img src="assets/img/features-2.png" alt="Corta corriente biométrico" loading="lazy" decoding="async"></div><div class="security-product-body"><span class="security-product-tag">Control con tu huella</span><h3>Corta corriente biométrico</h3><p>Identifica a los usuarios autorizados mediante un lector de huella dactilar.</p><ul><li><i class="bi bi-check2" aria-hidden="true"></i>Autorización por huella</li><li><i class="bi bi-check2" aria-hidden="true"></i>Registro de múltiples usuarios</li><li><i class="bi bi-check2" aria-hidden="true"></i>Modo de servicio para el taller</li></ul><a class="security-product-cta" href="https://wa.me/56956100303?text=Hola%2C%20quisiera%20cotizar%20Corta%20corriente%20biom%C3%A9trico.%20Mi%20veh%C3%ADculo%20es%3A%20marca%2C%20modelo%20y%20a%C3%B1o." target="_blank" rel="noopener noreferrer" aria-label="Consultar por WhatsApp: Corta corriente biométrico">Consultar este producto <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div></article><article class="security-product" id="tab-3"><div class="security-product-image"><img src="assets/img/features-3.png" alt="GPS 4G · Rastreo 24/7" loading="lazy" decoding="async"></div><div class="security-product-body"><span class="security-product-tag">Ubicación y acompañamiento</span><h3>GPS 4G · Rastreo 24/7</h3><p>Consulta la ubicación de tu vehículo y accede al soporte del plan de rastreo.</p><ul><li><i class="bi bi-check2" aria-hidden="true"></i>Seguimiento desde la aplicación</li><li><i class="bi bi-check2" aria-hidden="true"></i>Alertas por WhatsApp</li><li><i class="bi bi-check2" aria-hidden="true"></i>Atención del call center 24/7</li></ul><a class="security-product-cta" href="https://wa.me/56956100303?text=Hola%2C%20quisiera%20cotizar%20GPS%204G%20%C2%B7%20Rastreo%2024/7.%20Mi%20veh%C3%ADculo%20es%3A%20marca%2C%20modelo%20y%20a%C3%B1o." target="_blank" rel="noopener noreferrer" aria-label="Consultar por WhatsApp: GPS 4G · Rastreo 24/7">Consultar este producto <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div></article></div><p class="security-products-note">Cotización e instalación según marca, modelo y año. Consulta compatibilidad, condiciones del plan y configuración de cada equipo.</p></div></section>
+    </section>
 
     <!-- ======= Conversion Section ======= -->
     <section class="conversion" aria-labelledby="conversion-title">
@@ -356,7 +356,10 @@
           </details>
           <details>
             <summary>¿Atienden fuera de Santiago?</summary>
-            <p>Contamos con cobertura y soporte a nivel nacional. Escríbenos para confirmar la alternativa adecuada para tu ubicación y vehículo.</p>
+            <p>Sí, ofrecemos cobertura y soporte a nivel nacional. Indícanos tu comuna, la marca, el modelo y el año de tu vehículo para confirmar las opciones disponibles.</p>
+            <a class="coverage-chat" href="https://wa.me/56956100303?text=Hola%20TecniMaster%2C%20quisiera%20consultar%20la%20cobertura%20en%20mi%20comuna." target="_blank" rel="noopener noreferrer">
+              <i class="bi bi-whatsapp" aria-hidden="true"></i> Consultar por WhatsApp
+            </a>
           </details>
         </div>
       </div>
