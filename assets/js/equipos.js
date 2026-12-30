@@ -3,28 +3,28 @@
   if (!root) return
   const products = [
     {
-      id: 'lamina', word: 'PROTEGE.', title: ['Lámina de', 'seguridad'], name: 'Lámina de seguridad',
+      id: 'lamina', word: 'PROTEGE', title: ['Lámina de', 'seguridad'], name: 'Lámina de seguridad',
       category: 'Protección de cristales', price: '$90.000', from: true,
       payment: 'Protección para tus cristales', description: 'Incluye 4 ventanas, parabrisas trasero y lunetas.',
       includes: ['4 ventanas', 'Parabrisas trasero', 'Lunetas'], photo: 'lamina-rollo',
       alt: 'Rollo de lámina de seguridad automotriz transparente', tag: 'Seguridad en cada trayecto'
     },
     {
-      id: 'biometrico', word: 'SOLO TÚ.', title: ['Seguridad', 'biométrica'], name: 'Biométrico',
+      id: 'biometrico', word: 'SOLO TÚ', title: ['Seguridad', 'biométrica'], name: 'Biométrico',
       category: 'Tu huella hace la diferencia', price: '$100.000', from: true,
       payment: 'Pago único', description: 'Una forma personal de proteger lo que te mueve.',
       includes: ['Sistema biométrico', 'Desde $100.000 CLP', 'Pago único'], photo: 'biometrico-caja',
       alt: 'Caja del inmovilizador biométrico Aiotec EN-14', tag: 'La seguridad está en tus manos'
     },
     {
-      id: 'chip', word: 'CONTIGO.', title: ['Inmovilizador', 'con chip'], name: 'Inmovilizador con chip de presencia',
+      id: 'chip', word: 'CONTIGO', title: ['Inmovilizador', 'con chip'], name: 'Inmovilizador con chip de presencia',
       category: 'Chip de presencia', price: '$50.000', from: true,
       payment: 'Pago único', description: 'Protección con chip de presencia para tu vehículo.',
       includes: ['Inmovilizador con chip de presencia', 'Desde $50.000 CLP', 'Pago único'], photo: 'antiportonazo-caja',
       alt: 'Caja del antiportonazo IoTec Electronic con chip de presencia', tag: 'Pequeño chip. Gran tranquilidad.'
     },
     {
-      id: 'gps', word: 'CONECTA.', title: ['GPS', 'autogestionable'], name: 'GPS autogestionable',
+      id: 'gps', word: 'CONECTA', title: ['GPS', 'autogestionable'], name: 'GPS autogestionable',
       category: 'Tu vehículo, siempre conectado', price: '$100.000', from: false,
       payment: 'Pago único por todo un año', description: 'Incluye plataforma autogestionable y plan de datos.',
       includes: ['GPS', 'Un año de plataforma autogestionable', 'Un año de plan de datos', 'Pago único de $100.000 CLP'],
