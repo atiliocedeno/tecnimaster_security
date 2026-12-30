@@ -521,6 +521,45 @@
   <script src="assets/vendor/aos/aos.js"></script>
   <script src="assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 
+  <script>
+    (() => {
+      const button = document.getElementById('access-toggle')
+      const group = button.closest('.access-group')
+      const menu = document.getElementById('access-links')
+      const dropdown = bootstrap.Dropdown.getOrCreateInstance(button)
+      let closeTimer
+      let hovered = false
+
+      group.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'mouse' || !matchMedia('(hover: hover)').matches) return
+        clearTimeout(closeTimer)
+        if (menu.classList.contains('show')) return
+        const previous = document.activeElement
+        dropdown.show()
+        hovered = true
+        // Bootstrap focuses the trigger on show. Hover should preserve keyboard focus.
+        if (previous === document.body) button.blur()
+        else if (previous !== button) previous?.focus({preventScroll: true})
+      })
+      group.addEventListener('pointerleave', event => {
+        if (event.pointerType !== 'mouse') return
+        closeTimer = setTimeout(() => {
+          if (!menu.contains(document.activeElement)) dropdown.hide()
+        }, 180)
+      })
+      window.addEventListener('click', event => {
+        if (!button.contains(event.target)) return
+        // Keep the first mouse click from immediately closing the hover menu.
+        if (hovered && event.detail > 0) event.stopPropagation()
+        hovered = false
+      }, true)
+      button.addEventListener('hidden.bs.dropdown', () => {
+        clearTimeout(closeTimer)
+        hovered = false
+      })
+    })()
+  </script>
+
   <!-- Template Main JS File -->
   <script src="assets/js/main.js?v=c60bd02"></script>
 
