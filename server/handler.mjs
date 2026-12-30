@@ -1,3 +1,5 @@
+import {movements} from './movements.mjs';
+import {pendingCases} from './pending.mjs';
 import {manualReminder,manualEnabled} from './manual.mjs';
 import {financialQueue} from './monthly-finance.mjs';
 import {conversation,replyInThread} from './conversation.mjs';
@@ -37,13 +39,8 @@ export function createHandler(db,config=process.env){
    if(production&&(action.startsWith('wa')||action==='conversation'))return reply({error:'Mensajería deshabilitada'},403);
    if(req.method==='GET'){
     if(action==='monthlyFinance'&&monthly)return reply(await financialQueue(db));
-    if(action==='monthlyPending'&&monthly){
-      const result=await db.query(`SELECT m.id,m.period,m.original,m.issues,m.review_version,
-       coalesce((SELECT json_agg(json_build_object('actor',l.actor,'at',l.created_at,'detail',l.detail) ORDER BY l.revision DESC)
-          FROM monthly_review_log l WHERE l.record_id=m.id),'[]') AS history
-       FROM monthly_records m WHERE m.client_id IS NULL ORDER BY m.period DESC,m.source_row`);
-      return reply(result.rows);
-    }
+    if(action==='movements')return reply(await movements(db,new URL(req.url).searchParams));
+    if(action==='monthlyPending'&&monthly)return reply(await pendingCases(db));
     if(action==='waPending' && sandboxEnabled(config)){
       const {rows}=await db.query(`SELECT DISTINCT ON (phone) phone,count(*) OVER(PARTITION BY phone)::int AS pending,
         array_agg(wamid) FILTER (WHERE NOT notification_seen) OVER(PARTITION BY phone) AS unseen,

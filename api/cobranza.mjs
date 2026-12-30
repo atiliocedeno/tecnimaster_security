@@ -1,6 +1,7 @@
 import {qaDatabase,qaConfig} from '../server/qa-store.mjs';
 import {createHandler} from '../server/handler.mjs';
 export default async function(req,res){
+ if(process.env.VERCEL_ENV!=='production'){res.statusCode=403;res.setHeader('Cache-Control','no-store');res.end(JSON.stringify({error:'Preview sin API remota'}));return}
  try{const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value)headers.set(key,Array.isArray(value)?value.join(','):value);
  const body=req.method==='GET'?undefined:typeof req.body==='string'?req.body:JSON.stringify(req.body||{});
  if(body&&Buffer.byteLength(body)>2*1024*1024){res.statusCode=413;res.end('{"error":"Archivo demasiado grande"}');return}

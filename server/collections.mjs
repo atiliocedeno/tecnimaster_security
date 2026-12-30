@@ -1,5 +1,6 @@
+import {safeReason,journalPayload} from './movements.mjs';
 import {monthlyFinance} from './monthly-finance.mjs';
-import {teams,stages,checkFinding,issuePlan,taskFor,needsDecision,sameDecision} from '../cobranza/review-rules.mjs';
+import {issueNames,teams,stages,checkFinding,issuePlan,taskFor,needsDecision,sameDecision} from '../cobranza/review-rules.mjs';
 import {reviewMonthly,clientIndex,cleanName,inactiveKind,departureReasons} from '../cobranza/monthly-review.mjs';
 import {CLIENT_STATUSES} from '../cobranza/client-status.mjs';
 import {advancePlan} from '../cobranza/advance.mjs';
@@ -19,7 +20,7 @@ export class DomainError extends Error{constructor(message,status=400){super(mes
 function ensure(ok,message,status=400){if(!ok)throw new DomainError(message,status)}
 async function one(tx,sql,values){return (await tx.query(sql,values)).rows[0]}
 async function event(tx,client,type,why,payload,actor,eventDate=todayCL()){
- await tx.query('INSERT INTO customer_events(id,client_id,type,event_date,reason,payload,actor) VALUES($1,$2,$3,$4,$5,$6,$7)',[randomUUID(),client,type,eventDate,why,JSON.stringify(payload),actor]);
+ await tx.query('INSERT INTO customer_events(id,client_id,type,event_date,reason,payload,actor) VALUES($1,$2,$3,$4,$5,$6,$7)',[randomUUID(),client,type,eventDate,safeReason(why),JSON.stringify(journalPayload(payload)),actor]);
 }
 async function lockedClient(tx,clientId){const c=await one(tx,'SELECT * FROM clients WHERE id=$1 FOR UPDATE',[clientId]);ensure(c,'Cliente no encontrado',404);return c}
 async function lockedInvoice(tx,invoiceId){const i=await one(tx,'SELECT * FROM invoices WHERE id=$1 FOR UPDATE',[invoiceId]);ensure(i,'Cargo no encontrado',404);return i}
@@ -48,7 +49,7 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false,mo
    ensure(monthlyEnabled,'Regularización deshabilitada',403);
    return monthlyFinance(tx,b,actor,{ensure,event,lockedClient});
   }
-  if(['monthlyContacts','monthlyArchive','monthlyResolve','monthlyFollowUp'].includes(b.action)){
+  if(['monthlyContacts','monthlyArchive','monthlyResolve','monthlyFollowUp','monthlyAddIssue'].includes(b.action)){
    ensure(monthlyEnabled,'Importaciones mensuales deshabilitadas',403);
    return saveMonthly(tx,b,actor);
   }
@@ -170,7 +171,7 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false,mo
      const paymentId=randomUUID();
      await tx.query('INSERT INTO payments(id,invoice_id,amount,paid_on,reference,note,actor) VALUES($1,$2,$3,$4,$5,$6,$7)',[paymentId,invoiceId,p.pay,d.paid_on,d.reference,`Adelanto ${p.period}. ${d.note}`,actor]);
      await tx.query('UPDATE invoices SET paid=paid+$2,version=version+1 WHERE id=$1',[invoiceId,p.pay]);
-     await event(tx,c.id,'payment','Pago adelantado',{id:paymentId,invoiceId,amount:p.pay,reference:d.reference,operationId:d.id},actor,d.paid_on);
+     await event(tx,c.id,'payment','Pago adelantado',{id:paymentId,invoiceId,amount:p.pay,before:{paid:p.invoice?.paid??0},after:{paid:(p.invoice?.paid??0)+p.pay},operationId:d.id},actor,d.paid_on);
      allocations.push({period:p.period,invoiceId,paymentId,amount:p.pay});
     }
    }
@@ -183,7 +184,7 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false,mo
    ensure(!i.voided&&!i.review,'Confirma el cargo antes de registrar pagos');ensure(i.paid+d.amount<=i.amount,'El abono supera el saldo pendiente');
    await tx.query('INSERT INTO payments(id,invoice_id,amount,paid_on,reference,note,actor) VALUES($1,$2,$3,$4,$5,$6,$7)',[d.id,i.id,d.amount,d.paid_on,d.reference,d.note,actor]);
    await tx.query('UPDATE invoices SET paid=paid+$2,version=version+1 WHERE id=$1',[i.id,d.amount]);
-   await event(tx,i.clientId,'payment',d.note||'Pago registrado',{id:d.id,invoiceId:i.id,amount:d.amount,reference:d.reference},actor,d.paid_on);return;
+   await event(tx,i.clientId,'payment',d.note||'Pago registrado',{id:d.id,invoiceId:i.id,amount:d.amount,before:{paid:i.paid},after:{paid:i.paid+d.amount},reference:d.reference},actor,d.paid_on);return;
   }
   if(b.action==='reversePayment'){
    const d=z.object({id,paymentId:id,date:pastDate,reason}).parse(b.data);const p=await one(tx,'SELECT * FROM payments WHERE id=$1',[d.paymentId]);ensure(p&&p.amount>0&&!p.reverses,'Pago no reversible');
@@ -192,7 +193,7 @@ export async function collectionMutation(db,b,actor,{testImportsEnabled=false,mo
    ensure(i.paid>=p.amount,'Saldo inconsistente');
    await tx.query('INSERT INTO payments(id,invoice_id,amount,paid_on,note,reverses,actor) VALUES($1,$2,$3,$4,$5,$6,$7)',[d.id,i.id,-p.amount,d.date,d.reason,p.id,actor]);
    await tx.query('UPDATE invoices SET paid=paid-$2,version=version+1 WHERE id=$1',[i.id,p.amount]);
-   await event(tx,i.clientId,'payment_reversed',d.reason,{paymentId:p.id,reversalId:d.id,amount:p.amount},actor,d.date);return;
+   await event(tx,i.clientId,'payment_reversed',d.reason,{paymentId:p.id,reversalId:d.id,amount:p.amount,before:{paid:i.paid},after:{paid:i.paid-p.amount}},actor,d.date);return;
   }
   if(b.action==='adjustInvoice'||b.action==='voidInvoice'){
    const d=z.object({invoiceId:id,version,reason,amount:clp.optional()}).parse(b.data);const i=await lockedInvoice(tx,d.invoiceId);ensure(i.version===d.version,'El cargo cambió; recarga.',409);ensure(!i.voided,'El cargo ya está anulado');
@@ -268,10 +269,19 @@ async function lockRecord(tx,input){
 }
 async function logReview(tx,input,actor,detail){
  await tx.query('INSERT INTO monthly_review_log(record_id,revision,actor,detail) VALUES($1,$2,$3,$4::jsonb)',
-  [input.record,input.version+1,actor,JSON.stringify(detail)]);
+  [input.record,input.version+1,actor,JSON.stringify({...detail,reason:safeReason(detail.reason)})]);
  await tx.query('UPDATE monthly_records SET review_version=review_version+1 WHERE id=$1',[input.record]);
 }
 async function saveMonthly(tx,b,actor){
+ if(b.action==='monthlyAddIssue'){
+  const input=z.object({record:id,version,issue:z.enum(issueNames),reason}).strict().parse(b.data);
+  const saved=await lockRecord(tx,input);
+  ensure(!saved.issues.includes(input.issue),'La observación ya existe. Reabre la anterior si corresponde.',409);
+  ensure(saved.issues.length<50,'Se alcanzó el límite de observaciones.');
+  await tx.query('UPDATE monthly_records SET issues=$2::jsonb WHERE id=$1',[saved.id,JSON.stringify([...saved.issues,input.issue])]);
+  await logReview(tx,input,actor,{issue:input.issue,team:issuePlan(input.issue).team,stage:stages[0],owner:'',due:'',reason:input.reason});
+  return;
+ }
  if(b.action==='monthlyFollowUp'){
   const input=z.object({...assignment,issue:z.string(),draft,stage:z.enum([...stages.slice(1),'Resuelta']),due:z.union([date,z.literal('')])}).strict().parse(b.data);
   const saved=await lockRecord(tx,input);

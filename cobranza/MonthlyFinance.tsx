@@ -1,3 +1,5 @@
+import {Dropdown} from './Dropdown';
+import {request as apiRequest} from "./request";
 import React,{useEffect,useState} from 'react';
 import type {Invoice} from './logic';
 import {todayCL,monthDay} from './calculations.mjs';
@@ -18,7 +20,7 @@ export function MonthlyFinance({invoices,busy,save}:Props){
  const [reload,refresh]=useState(0),[loading,wait]=useState(true),[error,fail]=useState(''),[message,notify]=useState('');
  useEffect(()=>{
   const c=new AbortController();wait(true);fail('');
-  fetch('/api/cobranza?action=monthlyFinance',{signal:c.signal}).then(async res=>{
+  apiRequest('/api/cobranza?action=monthlyFinance',{signal:c.signal}).then(async res=>{
    const data=await res.json();if(!res.ok||!Array.isArray(data))throw Error();
    if(!c.signal.aborted)list(data);
   }).catch(()=>{if(!c.signal.aborted)fail('No se pudo consultar la bandeja financiera.')}).finally(()=>{if(!c.signal.aborted)wait(false)});
@@ -31,7 +33,10 @@ export function MonthlyFinance({invoices,busy,save}:Props){
   {selected?<Editor row={selected} invoices={invoices} busy={busy||loading||!!error} save={save} exit={msg=>{choose(null);notify(msg);refresh(n=>n+1)}}/>:
    <><button type="button" disabled={busy||loading} onClick={()=>refresh(n=>n+1)}>Actualizar bandeja financiera</button>
     {!error&&!loading&&!rows.length&&<p>Cuando cierres un expediente en Pendientes de revisión aparecerá aquí.</p>}
-    {rows.map(r=><article key={r.id}><b>{nameOf(r)}</b><p>{r.findings.map(f=>f.option).join(' · ')}</p>
+    {rows.map(r=><article key={r.id}><b>{nameOf(r)}</b>
+     <p>Por conciliar · Mensualidad {money(r.original.amount)} · Total {money(r.original.total)} · Diferencia {money(r.original.total==null||r.original.amount==null?null:r.original.total-r.original.amount)}</p>
+     <small>{r.findings.map(f=>f.issue).join(' · ')} · Expediente {r.id}</small>
+     {rows.some(x=>x.id!==r.id&&x.client_id===r.client_id&&x.period===r.period)&&<p role="alert">Posible duplicado del mismo cliente y período. Contrasta ambos expedientes antes de confirmar.</p>}<p>{r.findings.map(f=>f.option).join(' · ')}</p>
      <button type="button" disabled={busy||loading||!!error} onClick={()=>{choose(r);notify('')}}>Revisar impacto · fila {r.source_row}</button></article>)}</>}
  </details>;
 }
@@ -79,7 +84,7 @@ function Editor({row:r,invoices,busy,save,exit}:Props&{row:RecordRow;exit:(msg:s
   if(!none&&allocated!==value(total))return fail('Distribuye exactamente el total del comprobante.');
   wait(true);
   try{
-   const res=await fetch('/api/cobranza',{method:'POST',headers:{'Content-Type':'application/json','X-Cobranza-Request':'1'},
+   const res=await apiRequest('/api/cobranza',{method:'POST',headers:{'Content-Type':'application/json','X-Cobranza-Request':'1'},
     body:JSON.stringify({action:'monthlyFinancePreview',data:request})});
    const data=await res.json();if(!res.ok||!data.digest)throw Error(data.error||'No se pudo calcular el impacto.');
    show(data);
@@ -104,10 +109,10 @@ function Editor({row:r,invoices,busy,save,exit}:Props&{row:RecordRow;exit:(msg:s
   {span&&<p>Vigencia confirmada · {span.values.start} a {span.values.end}. Se admiten hasta 24 meses por expediente.</p>}
   <fieldset disabled={locked} onChange={edit}>
    <legend>Impacto en mensualidades</legend>
-   <label>Acción financiera<select value={mode} onChange={e=>setMode(e.target.value)}>
+   <label>Acción financiera<Dropdown value={mode} onChange={e=>setMode(e.target.value)}>
     <option value="">Selecciona una acción</option>
     {!!r.active&&(waiver?<option value="waive">Aplicar exoneración confirmada</option>:<option value="apply">Regularizar cargos y pagos</option>)}
-    <option value="none">Sin movimientos · ya conciliado o solo administrativo</option></select></label>
+    <option value="none">Sin movimientos · ya conciliado o solo administrativo</option></Dropdown></label>
    {!mode?<p>Elige cómo conciliar el expediente antes de calcular el impacto.</p>:none?<p>Se archivará la decisión financiera sin generar ni modificar cargos o pagos. Explica por qué corresponde.</p>:<>
     {r.original.status?.trim().toUpperCase()==='PAGO'&&!receipt&&<p role="alert">El Excel indica PAGO. Verifica el comprobante y los abonos registrados. Crear un cargo sin aplicar el pago puede dejar deuda pendiente.</p>}
     <p>Usa valores finales en pesos. Cada pago es un abono adicional al ya registrado. La tarifa se corrige solo para el mes indicado.</p>
@@ -120,8 +125,8 @@ function Editor({row:r,invoices,busy,save,exit}:Props&{row:RecordRow;exit:(msg:s
      {!waiver&&<div className="mi-tools">
       {(i>0||receipt?.applied==='0')&&!span&&<label>Mes<input type="month" value={l.period} onChange={e=>update(i,line(e.target.value))}/></label>}
       <label>Tarifa final<input type="number" min="1" value={l.fee} onChange={e=>update(i,{fee:e.target.value})}/></label>
-      <label>IVA<select value={l.taxMode} onChange={e=>update(i,{taxMode:e.target.value})}><option value="">Selecciona</option><option value="included">Incluido</option><option value="exempt">No afecto</option>
-       {old&&!old.review&&<option value="existing">Conservar IVA del cargo</option>}</select></label>
+      <label>IVA<Dropdown value={l.taxMode} onChange={e=>update(i,{taxMode:e.target.value})}><option value="">Selecciona</option><option value="included">Incluido</option><option value="exempt">No afecto</option>
+       {old&&!old.review&&<option value="existing">Conservar IVA del cargo</option>}</Dropdown></label>
       <label>Nuevo abono<input type="number" min="0" value={l.pay} onChange={e=>update(i,{pay:e.target.value})}/></label>
       {i>0&&!span&&<button type="button" onClick={()=>{edit();setLines(lines.filter((_,n)=>i!==n))}}>Quitar mes</button>}
      </div>}

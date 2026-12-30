@@ -1,6 +1,7 @@
+import {request as apiRequest} from "./request";
 import {Data} from './logic';
 export async function fetchData(scope='overview',clientId=''):Promise<Data>{
- const r=await fetch(`/api/cobranza?scope=${scope}${clientId?'&clientId='+encodeURIComponent(clientId):''}`);
+ const r=await apiRequest(`/api/cobranza?scope=${scope}${clientId?'&clientId='+encodeURIComponent(clientId):''}`);
  const d=await r.json();
  if(r.status===401)window.dispatchEvent(new Event('session-expired'));
  if(!r.ok)throw Error(d.error||'No se pudieron actualizar los datos.');

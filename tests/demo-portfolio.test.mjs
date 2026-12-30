@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PGlite} from '@electric-sql/pglite';
+import {migrate} from '../server/migrations.mjs';
+import {seed,expandDemo} from '../cobranza/preview/seed.mjs';
+import {collectionsData} from '../server/collections.mjs';
+import {invoiceStatus} from '../cobranza/calculations.mjs';
+import {pendingCases} from '../server/pending.mjs';
+import {advanceCoverage} from '../cobranza/advance.mjs';
+
+test('Preview adds 96 fixtures once, preserving original clients, settings and payments',async t=>{
+ const db=new PGlite();t.after(()=>db.close());await migrate(db);
+ await db.transaction(seed);
+ await db.exec("UPDATE clients SET notes='Edición' WHERE id='demo-0'; UPDATE collection_settings SET renewal_amount=23500");
+ await db.transaction(expandDemo);
+ const initial=await collectionsData(db);
+ await db.transaction(expandDemo);
+ const data=await collectionsData(db);
+ assert.equal(data.clients.length,100);
+ assert.equal(data.clients.find(c=>c.id==='demo-0').notes,'Edición');
+ assert.equal(data.settings.renewal_amount,23500);
+ assert.equal(data.clients.filter(c=>!c.active).length,12);
+ assert.equal(data.invoices.filter(i=>i.kind==='renewal').length,16);
+ assert.equal(data.payments.length,initial.payments.length);
+ assert.equal(data.events.length,initial.events.length);
+ const monthly=data.invoices.filter(i=>i.kind==='monthly');
+ assert.equal(monthly.filter(i=>invoiceStatus(i)==='Pago parcial').length,12);
+ assert.equal(monthly.filter(i=>invoiceStatus(i)==='En mora').length,18);
+ assert.equal(data.clients.filter(c=>advanceCoverage(c.id,monthly,data.events).length===3).length,12);
+ const cases=(await pendingCases(db)).filter(r=>r.original.line>=10001);
+ assert.equal(cases.length,12);
+ assert.equal(new Set(cases.map(r=>r.original.name)).size,6);
+ assert.equal(data.clients.some(c=>c.phone||c.whatsapp),false);
+});
