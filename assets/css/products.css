@@ -98,3 +98,5 @@
  .gear-tag{right:-17%}
 }
 @media(prefers-reduced-motion:reduce){.gear-device{animation:none}}
+.tm-gear .gear-guide,.faq details p a{color:#91141a;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.tm-gear .gear-guide{display:inline-block;margin:0 0 18px}

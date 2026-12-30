@@ -3,7 +3,7 @@
   if (!root) return
   const products = [
     {
-      id: 'lamina', word: 'PROTEGE', title: ['Lámina de', 'seguridad'], name: 'Lámina de seguridad',
+      id: 'lamina', guide: '/laminas-seguridad/', word: 'PROTEGE', title: ['Lámina de', 'seguridad'], name: 'Lámina de seguridad',
       category: 'Protección de cristales',
       benefits: ['Ayuda a mantener unido el vidrio si se rompe', 'Reduce la dispersión de fragmentos', 'Cubre ventanas y lunetas'],
       description: 'La lámina se adhiere al cristal y ayuda a retener los fragmentos en caso de rotura.',
@@ -11,7 +11,7 @@
       alt: 'Rollo de lámina de seguridad automotriz transparente', tag: 'Seguridad en cada trayecto'
     },
     {
-      id: 'biometrico', word: 'SOLO TÚ', title: ['Seguridad', 'biométrica'], name: 'Biométrico',
+      id: 'biometrico', guide: '/inmovilizador-biometrico/', word: 'SOLO TÚ', title: ['Seguridad', 'biométrica'], name: 'Biométrico',
       category: 'Tu huella hace la diferencia',
       benefits: ['Autoriza el arranque con tu huella', 'La llave por sí sola no basta', 'Sin códigos que recordar'],
       description: 'El lector reconoce tu huella y habilita el arranque mediante un cortacorriente.',
@@ -19,7 +19,7 @@
       alt: 'Caja del inmovilizador biométrico Aiotec EN-14', tag: 'La seguridad está en tus manos'
     },
     {
-      id: 'chip', word: 'CONTIGO', title: ['Inmovilizador', 'con chip'], name: 'Inmovilizador con chip de presencia',
+      id: 'chip', guide: '/antiportonazo-chip-presencia/', word: 'CONTIGO', title: ['Inmovilizador', 'con chip'], name: 'Inmovilizador con chip de presencia',
       category: 'Chip de presencia',
       benefits: ['Reconoce el chip que llevas contigo', 'Funciona sin ingresar claves', 'Protección adicional ante un portonazo'],
       description: 'El inmovilizador detecta la presencia del chip. Llevarlo separado de las llaves añade una barrera si alguien se las lleva.',
@@ -27,7 +27,7 @@
       alt: 'Caja del antiportonazo IoTec Electronic con chip de presencia', tag: 'Pequeño chip. Gran tranquilidad.'
     },
     {
-      id: 'gps', word: 'CONECTA', title: ['GPS', 'autogestionable'], name: 'GPS autogestionable',
+      id: 'gps', guide: '/gps-vehicular/', word: 'CONECTA', title: ['GPS', 'autogestionable'], name: 'GPS autogestionable',
       category: 'Tu vehículo, siempre conectado',
       benefits: ['Ubica tu vehículo desde el celular', 'Recibe alertas en tiempo real', 'Un año de plataforma y datos incluidos'],
       description: 'Consulta en el mapa dónde está tu vehículo y sigue sus movimientos desde tu celular.',
@@ -122,6 +122,7 @@
     get('#gear-dialog-title').textContent = item.name
     get('dialog p').textContent = item.description
     renderList('dialog ul', item.includes)
+    get('.gear-guide').href = item.guide
     get('.gear-chat').href = 'https://wa.me/56956100303?text=' + encodeURIComponent('Hola, TecniMaster. Quiero cotizar ' + item.name + '. Mi vehículo es: ')
     dialog.showModal()
     schedule()
