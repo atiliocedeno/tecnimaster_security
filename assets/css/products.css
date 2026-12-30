@@ -17,21 +17,20 @@
 /* Carrusel de equipos integrado en la portada. */
 #features.tm-gear{padding:0;isolation:isolate;overflow:hidden;color:white;font:400 16px/1.4 'DM Sans',Arial,sans-serif;background:var(--tm-ink)}
 .tm-gear .gear-stage{max-width:1680px;margin:auto;position:relative;height:clamp(650px,52vw,820px)}
-.gear-eyebrow,.gear-copy>span,.gear-category,.gear-price span{font-size:12px;text-transform:uppercase;letter-spacing:1.6px;font-weight:600}
+.gear-eyebrow,.gear-copy>span,.gear-category{font-size:12px;text-transform:uppercase;letter-spacing:1.6px;font-weight:600}
 .gear-eyebrow{position:absolute;top:6%;left:5%;display:flex;align-items:center;gap:12px}
 .gear-eyebrow:before,.gear-count span{content:'';width:44px;height:1px;background:#ffffff82}
 .gear-backdrop{position:absolute;top:11%;left:12%;width:76%;overflow:visible;fill:#fff;opacity:.94;font:800 195px 'Barlow Condensed',Impact,Arial,sans-serif;pointer-events:none}
 .gear-copy,.gear-info{position:absolute;top:40%;z-index:2}
 .gear-copy{left:5%;width:24%}
-.gear-copy>span,.gear-category,.gear-price span{opacity:.78}
+.gear-copy>span,.gear-category{opacity:.78}
 .gear-copy h2{color:white;font:700 clamp(32px,3.2vw,54px)/1.04 'Barlow Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:-.025em;margin:14px 0 20px}
-.gear-copy p,.gear-desc{line-height:1.65;max-width:285px;opacity:.88}
+.gear-copy p{line-height:1.65;max-width:285px;opacity:.88}
 .gear-info{right:3%;width:26%}
 .gear-info h3{color:inherit;font:600 clamp(21px,2vw,32px)/1.14 'DM Sans',Arial,sans-serif;letter-spacing:-.025em;margin:10px 0 16px}
-.gear-price{font-size:13px}
-.gear-price span{display:block;margin-bottom:4px;font-size:11px}
-.gear-price strong{font-size:clamp(32px,3.6vw,56px);line-height:1.06;letter-spacing:-.04em;margin-right:5px}
-.gear-payment{font-size:14px;margin:6px 0 16px}
+.gear-benefits{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:10px;font-size:clamp(14px,1.1vw,16px);line-height:1.45;color:#eee}
+.gear-benefits li{display:flex;align-items:baseline;gap:10px}
+.gear-benefits li::before{content:"✓";color:#fff;font-weight:700}
 .gear-visual{position:absolute;left:29%;top:13%;width:39%;height:81%;touch-action:pan-y}
 .gear-device{position:relative;width:100%;height:100%;animation:gear-float 6s ease-in-out infinite}
 .gear-device img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(18px 28px 22px #0003)}
@@ -57,7 +56,6 @@
 .tm-gear dialog::backdrop{background:#0b100ccc;backdrop-filter:blur(7px)}
 .tm-gear .gear-close{position:absolute;right:8px;top:4px;width:40px;height:40px;font-size:30px}
 .tm-gear dialog h3{font-size:28px;font-weight:700;margin:10px 0}
-.tm-gear dialog strong{color:#9a0006;font-size:22px}
 .tm-gear dialog p,.tm-gear dialog small{display:block;margin:12px 0;color:#595759}
 .tm-gear dialog ul{padding:14px 0 0 18px;line-height:1.8;border-top:1px solid #ddd}
 .tm-gear .gear-chat{display:block;border-radius:30px;text-align:center;padding:14px 8px;background:#173e2d;color:white;font-weight:600;font-size:14px}
@@ -66,7 +64,7 @@
  .gear-info{width:29%;right:2%}
  .gear-visual{left:31%;width:35%}
  .gear-controls{gap:7px}
- .gear-copy p,.gear-desc{font-size:14px}
+ .gear-copy p{font-size:14px}
  .gear-copy h2{font-size:3.45vw}
  .gear-tag{font-size:10px}
 }
@@ -80,20 +78,16 @@
  .gear-copy>span,.gear-copy p{display:none}
  .gear-tag{font-size:10px;right:-10%;padding:8px;bottom:5%;gap:5px}
  .gear-tag i{width:16px;height:16px;line-height:16px}
- .gear-info{position:static;width:auto;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+ .gear-info{position:static;width:auto;display:grid;grid-template-columns:1fr;gap:8px}
  .gear-info h3{font-size:clamp(18px,4.9vw,24px);margin:0;grid-column:1}
- .gear-price{grid-column:2;grid-row:2;font-size:10px}
- .gear-price strong{font-size:clamp(23px,6.6vw,32px);margin-right:2px}
- .gear-category,.gear-payment,.gear-desc{grid-column:1/-1;margin:0;max-width:none}
  .gear-category{font-size:10px}
- .gear-desc{font-size:14px}
+ .gear-benefits{margin:4px 0;gap:6px}
  .gear-more{justify-self:start;white-space:nowrap}
  .gear-controls{position:static;margin-top:17px;justify-content:center}
  .gear-controls button{flex-shrink:0}
 }
 @media(max-width:370px){
- .gear-info{grid-template-columns:1fr}
- .gear-price{grid-row:auto;grid-column:1}
+
  .gear-tag{right:-17%}
 }
 @media(prefers-reduced-motion:reduce){.gear-device{animation:none}}
