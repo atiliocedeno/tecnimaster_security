@@ -3,15 +3,20 @@ import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {createHandler} from '../server/handler.mjs';
 import {migrate} from '../server/migrations.mjs';
-import {cookie,sessionToken} from '../server/auth.mjs';
+import {hashPassword} from '../server/auth.mjs';
 import {randomUUID} from 'node:crypto';
 
 test('production keeps monthly review and finance but blocks test fixtures and all outbound messaging',async t=>{
  const db=new PGlite();t.after(()=>db.close());await migrate(db);
- const config={SESSION_SECRET:randomUUID(),COBRANZA_USERNAME:'QA',COBRANZA_PASSWORD_HASH:'synthetic',
+ const password=randomUUID();
+ const config={SESSION_SECRET:randomUUID(),COBRANZA_USERNAME:'QA',COBRANZA_PASSWORD_HASH:hashPassword(password),
   VERCEL_ENV:'production',COBRANZA_TEST_IMPORTS:'true',WHATSAPP_TEST_ENABLED:'true'};
- const session=cookie(sessionToken(config.SESSION_SECRET+'|synthetic|QA')).split(';')[0];
  const handler=createHandler(db,config);
+ const login=await handler(new Request('https://example.test/?action=login',{
+  method:'POST',headers:{'X-Cobranza-Request':'1'},
+  body:JSON.stringify({username:config.COBRANZA_USERNAME,password})}));
+ assert.equal(login.status,200);
+ const session=login.headers.get('set-cookie').split(';')[0];
  const request=(action,body)=>new Request('https://example.test/api/cobranza?action='+action,{
   method:body?'POST':'GET',headers:{cookie:session,'X-Cobranza-Request':'1','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
  assert.equal((await createHandler(db,{...config,VERCEL_ENV:'preview'})(request('data'))).status,403);

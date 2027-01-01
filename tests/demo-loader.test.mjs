@@ -5,7 +5,8 @@ import {migrate} from '../server/migrations.mjs';
 import {demoStep,demoStatus,DEMO_TOTAL} from '../server/demo-loader.mjs';
 import {invoiceStatus,todayCL} from '../cobranza/calculations.mjs';
 import {createHandler} from '../server/handler.mjs';
-import {sessionToken} from '../server/auth.mjs';
+import {randomUUID} from 'node:crypto';
+import {hashPassword} from '../server/auth.mjs';
 import {serviceData} from '../server/services.mjs';
 import {incomeSummary} from '../cobranza/services-finance.mjs';
 
@@ -46,11 +47,13 @@ test('complete demo covers modules, reconciles ledger, resumes without overwriti
 
 test('demo requires login, same-origin header and explicit server testing flag',async()=>{
  const db=new PGlite();try{await migrate(db);
-  const config={SESSION_SECRET:'s'.repeat(40),COBRANZA_USERNAME:'qa',COBRANZA_PASSWORD_HASH:'unused'};
-  const token=sessionToken(`${config.SESSION_SECRET}|unused|qa`);
-  // Obtain the cookie name from the same server helper used at login.
-  const {cookie}=await import('../server/auth.mjs');
-  const headers={'Content-Type':'application/json','X-Cobranza-Request':'1',origin:'https://demo.example',cookie:cookie(token,true).split(';')[0]};
+  const password=randomUUID();
+  const config={SESSION_SECRET:randomUUID(),COBRANZA_USERNAME:'qa',COBRANZA_PASSWORD_HASH:hashPassword(password)};
+  const headers={'Content-Type':'application/json','X-Cobranza-Request':'1',origin:'https://demo.example'};
+  const login=await createHandler(db,config)(new Request('https://demo.example/api/cobranza?action=login',{
+   method:'POST',headers,body:JSON.stringify({username:'qa',password})}));
+  assert.equal(login.status,200);
+  headers.cookie=login.headers.get('set-cookie').split(';')[0];
   const req=(h=headers)=>new Request('https://demo.example/api/cobranza',{method:'POST',headers:h,body:JSON.stringify({action:'demoLoad'})});
   assert.equal((await createHandler(db,config)(req())).status,403);
   const handler=createHandler(db,{...config,COBRANZA_TEST_IMPORTS:'true'});

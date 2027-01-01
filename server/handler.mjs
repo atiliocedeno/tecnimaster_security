@@ -8,7 +8,8 @@ import {demoStatus,demoStep} from './demo-loader.mjs';
 import {z} from 'zod';
 import {serviceData,serviceMutation,evidenceData} from './services.mjs';
 import {collectionsData,collectionMutation,DomainError} from './collections.mjs';
-import {verifyPassword,sessionToken,validSession,cookie} from './auth.mjs';
+import {cookie} from './auth.mjs';
+import {checkSession,loginDelay,signIn} from './access.mjs';
 function reply(data,status=200,headers={}){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}})}
 export function createHandler(db,config=process.env){
  const production=config.VERCEL_ENV==='production'||config.NODE_ENV==='production';
@@ -16,26 +17,27 @@ export function createHandler(db,config=process.env){
  const monthly=production||demo;
  const messaging=!production&&sandboxEnabled(config);
  const secret=config.SESSION_SECRET&&config.SESSION_SECRET.length>=32?`${config.SESSION_SECRET}|${config.COBRANZA_PASSWORD_HASH}|${config.COBRANZA_USERNAME}`:'';
- return async function handle(req){
+ return async function handle(req,address){
   if(config.VERCEL_ENV==='preview')return reply({error:'Vista previa sin acceso a datos de clientes.'},403);
   const action=new URL(req.url).searchParams.get('action')||'data';
   if(!['GET','POST'].includes(req.method))return reply({error:'Método no permitido'},405);
   if(req.method==='POST'&&(req.headers.get('X-Cobranza-Request')!=='1'||(req.headers.get('origin')&&req.headers.get('origin')!==new URL(req.url).origin)))return reply({error:'Solicitud no permitida'},403);
   if(!secret||!config.COBRANZA_USERNAME||!config.COBRANZA_PASSWORD_HASH)return reply({error:'El administrador debe configurar las credenciales del servidor.'},503);
   try{
-   const authenticated=validSession(req.headers.get('cookie')||'',secret);
-   if(action==='session')return reply({authenticated},authenticated?200:401);
-   if(action==='logout'&&req.method==='POST')return reply({ok:true},200,{'Set-Cookie':cookie('',config.NODE_ENV!=='development')});
+   const secure=config.NODE_ENV!=='development';
    if(action==='login'&&req.method==='POST'){
     const input=z.object({username:z.string().min(1).max(100),password:z.string().min(1).max(256)}).parse(await req.json());
-    const now=Date.now();
-    const {rows}=await db.query('INSERT INTO login_limits(id,attempts,reset_at) VALUES($1,1,$2) ON CONFLICT(id) DO UPDATE SET attempts=CASE WHEN login_limits.reset_at<$3 THEN 1 ELSE login_limits.attempts+1 END,reset_at=CASE WHEN login_limits.reset_at<$3 THEN $2 ELSE login_limits.reset_at END RETURNING attempts',['admin',now+900000,now]);
-    if(rows[0].attempts>10)return reply({error:'Demasiados intentos. Intenta nuevamente en 15 minutos.'},429,{'Retry-After':'900'});
-    const correctPassword=verifyPassword(input.password,config.COBRANZA_PASSWORD_HASH);
-    if(input.username!==config.COBRANZA_USERNAME||!correctPassword)return reply({error:'Usuario o clave incorrectos.'},401);
-    return reply({ok:true},200,{'Set-Cookie':cookie(sessionToken(secret),config.NODE_ENV!=='development')});
+    const result=await signIn(db,config,secret,address,input);
+    if(result.retryAfter)return reply({error:'Demasiados intentos.',retryAfter:result.retryAfter},429,{'Retry-After':String(result.retryAfter)});
+    if(!result.token)return reply({error:'Usuario o clave incorrectos.'},401);
+    return reply({ok:true,...result.session},200,{'Set-Cookie':cookie(result.token,secure)});
    }
-   if(!authenticated)return reply({error:'Inicia sesión para acceder a Cobranza.'},401);
+   const operation=req.method==='POST'?action:'read';
+   const session=await checkSession(db,req.headers.get('cookie')||'',secret,operation);
+   if(operation==='logout')return reply({ok:true},200,{'Set-Cookie':cookie('',secure)});
+   if(action==='session')return session?reply(session):reply({authenticated:false,retryAfter:await loginDelay(db,secret,config.COBRANZA_USERNAME,address)},401);
+   if(!session)return reply({error:'Inicia sesión para acceder a Cobranza.'},401);
+   if(operation==='activity')return reply(session);
    if(production&&(action.startsWith('wa')||action==='conversation'))return reply({error:'Mensajería deshabilitada'},403);
    if(req.method==='GET'){
     if(action==='monthlyFinance'&&monthly)return reply(await financialQueue(db));
