@@ -1,0 +1,27 @@
+name: QA de acceso a Cobranzas
+on:
+  push:
+    branches: ['feat/cobranzas-sesion']
+permissions:
+  contents: read
+jobs:
+  acceso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node_modules/.bin/tsc --noEmit
+      - run: node --test --test-concurrency=2 tests/*.test.mjs
+      - run: node_modules/.bin/vite build
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/qa"
+          source "$RUNNER_TEMP/qa/bin/activate"
+          pip install playwright==1.52.0
+          python -m playwright install --with-deps chromium
+          python tests/access-ui.py

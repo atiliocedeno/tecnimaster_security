@@ -70,7 +70,7 @@ No ejecutado en esta tarea. Primero detener el servidor real y cualquier proceso
 Después del respaldo y comprobación:
 
 ```bash
-cd /Users/atilio/Documents/Codex/2026-10-16/n/outputs/tecnimaster_security
+cd "$(git rev-parse --show-toplevel)"
 npm run db:migrate -- --local
 npm run dev
 ```
